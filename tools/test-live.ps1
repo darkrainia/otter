@@ -42,8 +42,8 @@ $c = Middle $tomorrow; [M]::SetCursorPos($c[0], $c[1]) | Out-Null; Start-Sleep -
 foreach ($k in 1..2) { [M]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); [M]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -m 90 }
 Start-Sleep 1; Cap 'live-termin'
 [Windows.Forms.SendKeys]::SendWait('Friseur{ENTER}'); Start-Sleep 1; Cap 'live-kalender'
-$a = @((Data).Appointments)
-Check 'Termin per Doppelklick angelegt' ($a.Count -eq 1 -and $a[0].Title -eq 'Friseur' -and ([datetime]$a[0].Start).Date -eq (Get-Date).Date.AddDays(1) -and $a[0].LeadMinutes -eq 60)
+$saved = @((Data).Appointments)
+Check 'Termin per Doppelklick angelegt' ($saved.Count -eq 1 -and $saved[0].Title -eq 'Friseur' -and ([datetime]$saved[0].Start).Date -eq (Get-Date).Date.AddDays(1) -and $saved[0].LeadMinutes -eq 60)
 
 # Ein "Spiel": randloses Fenster über den ganzen Bildschirm
 $game = Start-Process pwsh -PassThru -ArgumentList '-NoProfile', '-Command', "Add-Type -AssemblyName System.Windows.Forms; `$f=New-Object Windows.Forms.Form; `$f.FormBorderStyle='None'; `$f.Bounds=[Windows.Forms.Screen]::PrimaryScreen.Bounds; `$f.StartPosition='Manual'; `$f.BackColor='DarkGreen'; `$f.Add_Shown({`$f.Activate()}); [Windows.Forms.Application]::Run(`$f)"
