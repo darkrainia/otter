@@ -9,7 +9,7 @@ namespace OtterBuddy;
 /// <summary>Zeichen aus der Windows-Symbolschrift.</summary>
 static class Glyphs
 {
-    public const string Calendar = "\uE787", Left = "\uE76B", Right = "\uE76C", Day = "\uE80F", Bell = "\uEA8F", Check = "\uE73A", Timer = "\uE916", Chart = "\uE9D2", History = "\uE81C",
+    public const string Phone = "\uE8EA", Calendar = "\uE787", Left = "\uE76B", Right = "\uE76C", Day = "\uE80F", Bell = "\uEA8F", Check = "\uE73A", Timer = "\uE916", Chart = "\uE9D2", History = "\uE81C",
         Gear = "\uE713", Close = "\uE711", Sound = "\uE767", Mute = "\uE74F", Moon = "\uE708", Add = "\uE710", Delete = "\uE74D",
         Edit = "\uE70F", Play = "\uE768", Pause = "\uE769", Stop = "\uE71A", Skip = "\uE893", Power = "\uE7E8", Coffee = "\uEC32",
         Minus = "\uE738", Repeat = "\uE8EE", Folder = "\uE8B7", Refresh = "\uE72C";

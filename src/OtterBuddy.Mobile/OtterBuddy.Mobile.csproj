@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-android</TargetFramework>
+    <SupportedOSPlatformVersion>26</SupportedOSPlatformVersion>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>OtterBuddy.Mobile</RootNamespace>
+    <ApplicationId>de.darkrainia.otterbuddy</ApplicationId>
+    <!-- Die Version kommt aus der PC-App, damit beide immer zusammenpassen. -->
+    <ApplicationDisplayVersion>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../OtterBuddy/OtterBuddy.csproj')), '&lt;Version&gt;([0-9.]+)').Groups[1].Value)</ApplicationDisplayVersion>
+    <ApplicationVersion>$([MSBuild]::Add($([MSBuild]::Multiply($(ApplicationDisplayVersion.Split('.')[0]), 10000)), $([MSBuild]::Add($([MSBuild]::Multiply($(ApplicationDisplayVersion.Split('.')[1]), 100)), $(ApplicationDisplayVersion.Split('.')[2])))))</ApplicationVersion>
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
+    <RuntimeIdentifiers>android-arm64;android-x64</RuntimeIdentifiers>
+    <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <DefineConstants Condition="'$(TestBuild)' == 'true'">$(DefineConstants);TESTBUILD</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\OtterBuddy.Core\OtterBuddy.Core.csproj" />
+    <Reference Include="Mono.Android.Export" />
+    <!-- Der Kern speichert über Reflexion, darf also nicht ausgedünnt werden. -->
+    <TrimmerRootAssembly Include="OtterBuddy.Core" RootMode="All" />
+  </ItemGroup>
+</Project>

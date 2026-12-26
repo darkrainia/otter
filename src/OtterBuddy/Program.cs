@@ -30,6 +30,7 @@ public static class Program
             return;
         }
 
+        if (Arg("--sync-host") is { } syncHost) App.SyncHost = syncHost;   // Firestore-Emulator im Build
         Updater.LocalFeed = Arg("--feed");
         var app = new App(data, shots, wake);
         app.InitializeComponent();

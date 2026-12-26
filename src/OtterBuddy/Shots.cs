@@ -54,11 +54,13 @@ static class Shots
         app.Bubble.Say(app.AppointmentSpeech(s.AppointmentsOn(today)[^1]), app.Otter.Figure); await Snap(app.Bubble, "blase-termin");
 
         var menu = app.OpenMenu();
-        foreach (var id in new[] { "heute", "kalender", "erinnerungen", "todos", "pomodoro", "statistik", "verlauf", "einstellungen" })
+        foreach (var id in new[] { "heute", "kalender", "erinnerungen", "todos", "pomodoro", "statistik", "verlauf", "handy", "einstellungen" })
         {
             menu.Open(id);
             await Snap(menu, "menue-" + id);
         }
+        app.Sync.Pair(Core.Sync.Pairing.Create("otter-buddy-1a2b3"));
+        menu.Open("handy"); await Snap(menu, "menue-handy-regeln");
         menu.Open("kalender");
         menu.EditFirstAppointment();
         await Snap(menu, "menue-termin");

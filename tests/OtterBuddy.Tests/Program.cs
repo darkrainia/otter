@@ -1,5 +1,10 @@
 // Bewusst ohne Test-Framework: `dotnet run --project tests/OtterBuddy.Tests`
 using OtterBuddy.Core;
+using OtterBuddy.Core.Sync;
+
+if (args is ["--serve", var port, var web]) { DevServer.Run(int.Parse(port), web); return 0; }
+
+if (args is ["--peer", var peerHost, var peerDir, ..]) return await Peer.Run(peerHost, peerDir, args[3..]);
 
 int ok = 0, bad = 0;
 void Eq<T>(T got, T want, string what)
@@ -126,5 +131,157 @@ now = D(1, 9, 9, 0, 2027); Eq(cs.DueAppointment()?.Item, a4, "ganztägig um 9");
 var cs2 = new Store(cf, () => now); Eq(cs2.Data.Appointments.Count, 4, "Termine gespeichert"); Eq(cs2.Data.Appointments[2].Skipped.Count, 1, "Ausnahmen gespeichert");
 Eq(new Store(file, () => now).Settings.DefaultLeadMinutes, 60, "Vorgabe auch bei alten Daten");
 
+// ---- Abgleich
+now = new DateTime(2026, 12, 26, 14, 30, 0);
+var pair = Pairing.Create("otter-test-1");
+Eq(Pairing.Parse(pair.Code)?.Vault, pair.Vault, "Code hin und zurück"); Eq(Pairing.Parse("otter1:x:y"), null, "falscher Code");
+Eq(Pairing.Parse(pair.Code[..^1]), null, "abgeschnittener Code");
+var sealedText = pair.Seal("id1", "Zahnarzt ♥");
+Eq(pair.Open("id1", sealedText), "Zahnarzt ♥", "entschlüsselt"); Eq(pair.Open("id2", sealedText), null, "vertauschtes Dokument");
+Eq(Pairing.Create("otter-test-1").Open("id1", sealedText), null, "fremder Schlüssel");
+
+IRemote cloud = new FakeCloud();
+var useFirestore = Array.IndexOf(args, "--firestore") is >= 0 and var fi ? args[fi + 1] : null;
+if (useFirestore is not null)
+{
+    using var h = new HttpClient();
+    await h.PutAsync($"{useFirestore}/emulator/v1/projects/{pair.Project}:securityRules", new StringContent(
+        System.Text.Json.JsonSerializer.Serialize(new { rules = new { files = new[] { new { name = "security.rules", content = pair.Rules } } } })));
+    cloud = new Firestore(pair.Project, pair.Vault, new HttpClient(), useFirestore);
+    try { await new Firestore(pair.Project, "fremd", new HttpClient(), useFirestore).Pull(null, default); Eq(true, false, "fremder Ort gesperrt"); }
+    catch (SyncException e) { Eq(e.Problem, SyncProblem.Rules, "fremder Ort gesperrt"); }
+}
+(Store S, SyncEngine E) Device(string name)
+{
+    var s = new Store(Path.Combine(dir, name, "daten.json"), () => now);
+    return (s, new SyncEngine(s, Path.Combine(dir, name, "sync.json"), _ => cloud, null, () => now));
+}
+async Task Both(params SyncEngine[] es) { foreach (var e in es) { Eq(await e.Sync(), true, "Abgleich " + e.Error?.Message); } }
+var (pc, pcE) = Device("pc"); var (ph, phE) = Device("ph");
+pc.AddTodo("Milch"); pc.AddReminder("Tee", now.AddMinutes(5), Repeat.None); pc.AddBlock(); pc.AddBlock(); ph.AddTodo("Brot");
+pcE.Pair(pair); phE.Pair(Pairing.Parse(pair.Code)!);
+await Both(pcE, phE, pcE);
+string Todos(Store s) => string.Join(",", s.Data.Todos.OrderBy(t => t.Text).Select(t => t.Text + (t.Done ? "+" : "")));
+Eq(Todos(pc), "Brot,Milch", "PC hat beides"); Eq(Todos(ph), "Brot,Milch", "Handy hat beides"); Eq(ph.BlocksOn(now), 2, "Blöcke vom PC");
+ph.AddBlock(); await Both(phE, pcE); Eq((pc.BlocksOn(now), ph.BlocksOn(now)), (3, 3), "Blöcke addiert");
+Eq(pcE.Collect() || phE.Collect(), false, "kein Ping-Pong");
+
+now = now.AddMinutes(5); Eq((pc.Alerts().Count, ph.Alerts().Count), (1, 1), "beide klingeln");
+ph.CompleteReminder(ph.Alerts()[0].Reminder!); await Both(phE, pcE); Eq(pc.Alerts().Count, 0, "am Handy bestätigt, am PC weg");
+var ap = A(now.AddHours(3), 1); pc.SaveAppointment(ap); await Both(pcE, phE); Eq(ph.NextAlertAt(), now.AddHours(2), "Handy stellt Wecker");
+now = now.AddHours(2); Eq((pc.Alerts().Count, ph.Alerts().Count), (1, 1), "Termin klingelt auf beiden"); pc.ConfirmAppointment(pc.Alerts()[0].Occurrence!);
+await Both(pcE, phE); Eq((ph.Alerts().Count, ph.NextAlertAt()), (0, (DateTime?)null), "Termin am PC bestätigt");
+
+Todo M(Store s) => s.Data.Todos.Single(t => t.Text.StartsWith("Milch"));
+var keep = M(pc); M(pc).Text = "Milch PC"; pc.Save(); pcE.Collect(); now = now.AddSeconds(5); M(ph).Text = "Milch Handy"; ph.Save(); phE.Collect(); now = now.AddSeconds(5);
+await Both(phE, pcE, phE); Eq((M(pc).Text, M(ph).Text), ("Milch Handy", "Milch Handy"), "spätere Änderung gewinnt"); Eq(ReferenceEquals(keep, M(pc)), true, "Objekt bleibt erhalten");
+M(ph).Text = "Milch 1"; ph.Save(); phE.Collect(); now = now.AddSeconds(5); M(pc).Text = "Milch 2"; pc.Save(); pcE.Collect();
+await Both(phE, pcE, phE); Eq((M(pc).Text, M(ph).Text), ("Milch 2", "Milch 2"), "auch wenn die frühere zuerst ankommt");
+pc.RemoveTodo(M(pc)); await Both(pcE, phE); Eq(Todos(ph), "Brot", "gelöscht"); await Both(phE, pcE); Eq(Todos(pc), "Brot", "bleibt gelöscht");
+
+ph.AddTodo("offline"); (ph, phE) = Device("ph"); await Both(phE, pcE); Eq(Todos(pc), "Brot,offline", "Neustart vergisst nichts");
+File.WriteAllText(Path.Combine(dir, "ph", "daten.json"), "{kaputt"); (ph, phE) = Device("ph");
+await Both(phE, pcE); Eq((Todos(ph), Todos(pc)), ("Brot,offline", "Brot,offline"), "Datenverlust löscht nichts, sondern lädt neu"); Eq(ph.BlocksOn(now), 3, "auch die Blöcke");
+for (var i = 0; i < 650; i++) pc.Data.Todos.Add(new Todo { Text = "x" + i, Created = now }); pc.Save();
+await Both(pcE, phE); Eq(ph.Data.Todos.Count, 652, "viele auf einmal");
+await Task.WhenAll(Enumerable.Range(0, 6).Select(async i => { if (i % 2 == 0) await pcE.Sync(); else await phE.Sync(); })); Eq(Todos(pc) == Todos(ph), true, "gleichzeitig");
+phE.Unpair(); Eq((phE.Paired, ph.Data.Todos.Count), (false, 652), "Trennen behält die Daten");
+
+// ---- Handy-Schnittstelle
+now = new DateTime(2026, 12, 26, 14, 30, 0);
+var (ms, me) = Device("api"); var mp = new Pomodoro(ms, () => now, true); var api = new OtterBuddy.Core.Mobile.MobileApi(ms, mp, me, () => now);
+System.Text.Json.Nodes.JsonNode Call(string m, object? a = null) => System.Text.Json.Nodes.JsonNode.Parse(api.Call(m, a is null ? "" : System.Text.Json.JsonSerializer.Serialize(a)))!;
+Eq((string?)Call("quickPreview", new { text = "am 31.12 um 16 uhr essen bei Mama" })["label"], "Kalender „essen bei Mama“: Donnerstag, 31. Dezember, 16:00–17:00", "Vorschau"); Eq(ms.Data.Appointments.Count, 0, "Vorschau trägt nichts ein");
+Call("quickAdd", new { text = "am 31.12 um 16 uhr essen bei Mama" }); Eq(ms.Data.Appointments.Count, 1, "eingetragen");
+Eq((string?)Call("reminderSave", new { text = "x", due = "2026-12-26T10:00", repeat = 0 })["error"], "Dieser Zeitpunkt ist schon vorbei.", "vergangen abgelehnt");
+Call("reminderSave", new { text = "x", due = "2026-12-26T10:00", repeat = 1 }); Eq(ms.Data.Reminders[0].Due, D(12, 27, 10), "täglich ab morgen");
+Eq((string?)Call("appointmentSave", new { title = "U", start = "2026-12-28T09:00", end = "2027-01-05T09:00", allDay = true, series = 1, lead = 60 })["error"], "Der Termin ist länger als sein Wiederholungsabstand.", "zu lange Serie");
+Eq(((System.Text.Json.Nodes.JsonArray)Call("range", new { from = "2026-12-28T00:00", to = "2027-01-03T00:00" })["items"]!).Count, 1, "Monatsansicht");
+Call("pomodoro", new { @do = "start" }); var snap = mp.Snapshot(); now = now.AddMinutes(25);
+var mp2 = new Pomodoro(ms, () => now, true); mp2.Restore(snap); mp2.Tick(); Eq((mp2.Phase, ms.BlocksOn(now)), (Phase.ShortBreak, 1), "Pomodoro überlebt App-Ende");
+Eq(Call("state")["error"], null, "Zustand"); Eq((string?)Call("pair", new { code = "quatsch" })["error"], "Das ist kein Code vom Otter am PC.", "falscher QR-Code");
+
 Console.WriteLine($"{ok} ok, {bad} fehlgeschlagen");
 return bad == 0 ? 0 : 1;
+
+/// <summary>Verhält sich wie Firestore, nur im Speicher.</summary>
+sealed class FakeCloud : IRemote
+{
+    readonly Dictionary<string, (string Blob, long Rev)> _docs = [];
+    long _clock;
+    public Task<(List<RemoteDoc> Docs, string? Cursor)> Pull(string? cursor, CancellationToken ct)
+    {
+        var from = cursor is null ? 0 : long.Parse(cursor);
+        var l = _docs.Where(d => d.Value.Rev > from).OrderBy(d => d.Value.Rev).Select(d => new RemoteDoc(d.Key, d.Value.Blob, d.Value.Rev.ToString())).ToList();
+        return Task.FromResult((l, l.Count > 0 ? l[^1].Rev : cursor));
+    }
+    public Task<bool> Push(IReadOnlyList<RemoteDoc> docs, CancellationToken ct)
+    {
+        if (docs.Any(d => (_docs.TryGetValue(d.Id, out var o) ? o.Rev.ToString() : null) != d.Rev)) return Task.FromResult(false);
+        foreach (var d in docs) _docs[d.Id] = (d.Blob, ++_clock);
+        return Task.FromResult(true);
+    }
+}
+
+/// <summary>Zeigt die Handy-Oberfläche im normalen Browser: dotnet run -- --serve 8080 src/OtterBuddy.Mobile/Assets/web</summary>
+static class DevServer
+{
+    public static void Run(int port, string web)
+    {
+        var dir = Directory.CreateTempSubdirectory().FullName;
+        var store = new Store(Path.Combine(dir, "daten.json"));
+        var pomodoro = new Pomodoro(store, null, true);
+        var api = new OtterBuddy.Core.Mobile.MobileApi(store, pomodoro, new SyncEngine(store, Path.Combine(dir, "sync.json"), _ => new FakeCloud()));
+        using var l = new System.Net.HttpListener();
+        l.Prefixes.Add($"http://localhost:{port}/");
+        l.Start();
+        while (true)
+        {
+            var c = l.GetContext();
+            var path = c.Request.Url!.AbsolutePath;
+            byte[] data;
+            if (path == "/call")
+            {
+                var body = new StreamReader(c.Request.InputStream).ReadToEnd();
+                pomodoro.Tick();
+                data = System.Text.Encoding.UTF8.GetBytes(api.Call(c.Request.QueryString["m"]!, body));
+            }
+            else
+            {
+                var f = Path.Combine(web, path == "/" ? "index.html" : Path.GetFileName(path));
+                if (!File.Exists(f)) { c.Response.StatusCode = 404; c.Response.Close(); continue; }
+                c.Response.ContentType = Path.GetExtension(f) switch { ".html" => "text/html; charset=utf-8", ".js" => "text/javascript; charset=utf-8", ".css" => "text/css; charset=utf-8", _ => "image/png" };
+                data = File.ReadAllBytes(f);
+            }
+            c.Response.OutputStream.Write(data);
+            c.Response.Close();
+        }
+    }
+}
+
+/// <summary>Spielt im Android-Test den PC: --peer HOST ORDNER [code | add TEXT | list]</summary>
+static class Peer
+{
+    public static async Task<int> Run(string host, string dir, string[] a)
+    {
+        var store = new Store(Path.Combine(dir, "daten.json"));
+        var sync = new SyncEngine(store, Path.Combine(dir, "sync.json"), p => new Firestore(p.Project, p.Vault, new HttpClient(), host));
+        if (a[0] == "code")
+        {
+            var p = Pairing.Create("demo-otter");
+            using var h = new HttpClient();
+            (await h.PutAsync($"{host}/emulator/v1/projects/{p.Project}:securityRules", new StringContent(System.Text.Json.JsonSerializer.Serialize(
+                new { rules = new { files = new[] { new { name = "security.rules", content = p.Rules } } } })))).EnsureSuccessStatusCode();
+            sync.Pair(p);
+            Console.WriteLine(p.Code);
+        }
+        if (a[0] == "add") store.AddTodo(a[1]);
+        if (!await sync.Sync()) { Console.Error.WriteLine(sync.Error?.Message); return 1; }
+        if (a[0] == "list")
+        {
+            foreach (var t in store.Data.Todos) Console.WriteLine($"todo {t.Text} {t.Done}");
+            foreach (var r in store.Data.Reminders) Console.WriteLine($"erinnerung {r.Text}");
+        }
+        return 0;
+    }
+}

@@ -8,3 +8,7 @@ releases/
 shots/
 feed/
 publish-next/
+out-test/
+out-apk/
+firebase.json
+*.log

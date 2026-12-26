@@ -22,6 +22,8 @@ public sealed class Store
     public Settings Settings => Data.Settings;
     /// <summary>Gesetzt, wenn die Datendatei unlesbar war und beiseitegelegt wurde.</summary>
     public string? RecoveredFrom { get; private set; }
+    /// <summary>Es gab beim Start keine (lesbaren) Daten.</summary>
+    public bool StartedEmpty { get; private set; }
     public string? SaveError { get; private set; }
     public event Action? Changed;
 
@@ -34,15 +36,16 @@ public sealed class Store
 
     AppData Load()
     {
-        if (!File.Exists(_file)) return new AppData();
+        if (!File.Exists(_file)) { StartedEmpty = true; return new AppData(); }
         try
         {
             var d = JsonSerializer.Deserialize<AppData>(File.ReadAllText(_file), Json) ?? new AppData();
-            d.Settings ??= new(); d.Reminders ??= []; d.Todos ??= []; d.Appointments ??= []; d.Log ??= []; d.Blocks ??= [];
+            d.Settings ??= new(); d.Reminders ??= []; d.Todos ??= []; d.Appointments ??= []; d.Log ??= []; d.Blocks ??= []; d.OtherBlocks ??= [];
             return d;
         }
         catch (JsonException)
         {
+            StartedEmpty = true;
             RecoveredFrom = _file + $".defekt-{_now():yyyyMMdd-HHmmss}";
             File.Move(_file, RecoveredFrom, true);
             return new AppData();
@@ -70,6 +73,83 @@ public sealed class Store
     {
         Data.Log.Insert(0, new LogEntry { At = _now(), Kind = kind, Text = text });
         if (Data.Log.Count > MaxLog) Data.Log.RemoveRange(MaxLog, Data.Log.Count - MaxLog);
+    }
+
+    // ---- Abgleich mit anderen Geräten
+    /// <summary>Kennung dieses Geräts für die Pomodoro-Blöcke, die je Gerät gezählt werden.</summary>
+    public string OwnBlocksKey { get; set; } = "";
+    static readonly JsonSerializerOptions Compact = new(Json) { WriteIndented = false };
+
+    /// <summary>Alle abgleichbaren Einträge als Schlüssel und JSON.</summary>
+    public Dictionary<string, string> Export()
+    {
+        var d = new Dictionary<string, string>();
+        foreach (var r in Data.Reminders) d[$"r:{r.Id}"] = JsonSerializer.Serialize(r, Compact);
+        foreach (var t in Data.Todos) d[$"t:{t.Id}"] = JsonSerializer.Serialize(t, Compact);
+        foreach (var a in Data.Appointments) d[$"a:{a.Id}"] = JsonSerializer.Serialize(a, Compact);
+        foreach (var (day, n) in Data.Blocks) d[$"b:{day}:{OwnBlocksKey}"] = n.ToString();
+        foreach (var (key, n) in Data.OtherBlocks) d[$"b:{key}"] = n.ToString();
+        return d;
+    }
+
+    /// <summary>Übernimmt Einträge eines anderen Geräts; json = null löscht.</summary>
+    public void Import(IReadOnlyList<(string Key, string? Json)> items)
+    {
+        if (items.Count == 0) return;
+        foreach (var (key, json) in items)
+        {
+            var id = key[2..];
+            switch (key[0])
+            {
+                case 'r': Merge(Data.Reminders, x => x.Id.ToString() == id, json); break;
+                case 't': Merge(Data.Todos, x => x.Id.ToString() == id, json); break;
+                case 'a': Merge(Data.Appointments, x => x.Id.ToString() == id, json); break;
+                case 'b' when json is not null && int.TryParse(json, out var n):
+                    if (OwnBlocksKey.Length > 0 && id.EndsWith(":" + OwnBlocksKey)) Data.Blocks[id[..10]] = Math.Max(n, Data.Blocks.GetValueOrDefault(id[..10]));
+                    else Data.OtherBlocks[id] = n;
+                    break;
+            }
+        }
+        Save();
+    }
+
+    static void Merge<T>(List<T> list, Predicate<T> match, string? json) where T : class
+    {
+        var i = list.FindIndex(match);
+        if (json is null) { if (i >= 0) list.RemoveAt(i); return; }
+        var item = JsonSerializer.Deserialize<T>(json, Json)!;
+        if (i < 0) { list.Add(item); return; }
+        // Inhalt übernehmen, Objekt behalten: offene Formulare und Sprechblasen zeigen noch darauf.
+        foreach (var p in typeof(T).GetProperties()) if (p.CanWrite) p.SetValue(list[i], p.GetValue(item));
+    }
+
+    // ---- Was als Nächstes klingelt
+    public sealed record Alert(string Key, Guid Id, DateTime At, Reminder? Reminder, Occurrence? Occurrence);
+
+    /// <summary>Alles, was jetzt klingeln soll, das Älteste zuerst.</summary>
+    public List<Alert> Alerts()
+    {
+        var now = _now();
+        var list = DueReminders().Select(r => new Alert($"r:{r.Id}:{r.NextAt.Ticks}", r.Id, r.NextAt, r, null)).ToList();
+        foreach (var a in Data.Appointments)
+            if (CalendarMath.Due(a, now) is { } o)
+                list.Add(new Alert($"a:{a.Id}:{o.Start.Ticks}:{a.SnoozedUntil?.Ticks}", a.Id, a.SnoozedUntil ?? o.RemindAt!.Value, null, o));
+        return [.. list.OrderBy(x => x.At)];
+    }
+
+    /// <summary>Wann der nächste Wecker gestellt werden muss.</summary>
+    public DateTime? NextAlertAt()
+    {
+        var now = _now();
+        var times = Data.Reminders.Select(r => r.NextAt).Where(t => t > now).ToList();
+        foreach (var a in Data.Appointments)
+        {
+            if (a.LeadMinutes is not { } lead) continue;
+            if (a.SnoozedUntil > now) times.Add(a.SnoozedUntil.Value);
+            foreach (var o in CalendarMath.Between(a, now, now.AddDays(400).AddMinutes(lead)))
+                if (o.RemindAt > now && !(o.Start <= a.Handled)) { times.Add(o.RemindAt.Value); break; }
+        }
+        return times.Count == 0 ? null : times.Min();
     }
 
     // ---- Todos
@@ -179,7 +259,8 @@ public sealed class Store
 
     // ---- Statistik
     static string Key(DateTime d) => d.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
-    public int BlocksOn(DateTime day) => Data.Blocks.GetValueOrDefault(Key(day));
+    public int BlocksOn(DateTime day) => Data.Blocks.GetValueOrDefault(Key(day)) + Data.OtherBlocks.Where(b => b.Key.StartsWith(Key(day))).Sum(b => b.Value);
+    public int BlocksTotal => Data.Blocks.Values.Sum() + Data.OtherBlocks.Values.Sum();
     public void AddBlock()
     {
         var k = Key(_now());

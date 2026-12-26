@@ -3,7 +3,8 @@ namespace OtterBuddy.Core;
 public enum Phase { Idle, Work, ShortBreak, LongBreak }
 
 /// <summary>Pomodoro-Ablauf. Pausen starten von selbst, der nächste Arbeitsblock erst auf Klick.</summary>
-public sealed class Pomodoro(Store store, Func<DateTime>? clock = null)
+/// <param name="standbyCounts">Am Handy schläft die App ständig, dort läuft die Zeit trotzdem weiter.</param>
+public sealed class Pomodoro(Store store, Func<DateTime>? clock = null, bool standbyCounts = false)
 {
     readonly Func<DateTime> _now = clock ?? (() => DateTime.Now);
     DateTime _endsAt, _lastTick;
@@ -31,6 +32,19 @@ public sealed class Pomodoro(Store store, Func<DateTime>? clock = null)
     /// <summary>Meldet die beendete Phase.</summary>
     public event Action<Phase>? Finished;
     public event Action? Changed;
+
+    public DateTime? EndsAt => Running ? _endsAt : null;
+
+    /// <summary>Zustand zum Speichern, wenn die App beendet werden kann.</summary>
+    public string Snapshot() => string.Join('|', (int)Phase, Paused, Round, Total.Ticks, _left.Ticks, _endsAt.Ticks);
+
+    public void Restore(string? s)
+    {
+        if (s?.Split('|') is not [var phase, var paused, var round, var total, var left, var ends]) return;
+        (Phase, Paused, Round) = ((Phase)int.Parse(phase), bool.Parse(paused), int.Parse(round));
+        (Total, _left, _endsAt) = (new TimeSpan(long.Parse(total)), new TimeSpan(long.Parse(left)), new DateTime(long.Parse(ends)));
+        _lastTick = _now();
+    }
 
     public void StartWork() => Begin(Phase.Work);
 
@@ -95,7 +109,7 @@ public sealed class Pomodoro(Store store, Func<DateTime>? clock = null)
         _lastTick = now;
         if (!Running) return;
         // War der PC im Standby, zählt diese Zeit nicht als Arbeit oder Pause.
-        if (gap > TimeSpan.FromMinutes(1)) _endsAt += gap;
+        if (!standbyCounts && gap > TimeSpan.FromMinutes(1)) _endsAt += gap;
         if (now < _endsAt) return;
 
         var done = Phase;

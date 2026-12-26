@@ -21,7 +21,7 @@ public partial class MenuWindow : Window
         _app = app;
         // Neues Modul? Klasse von Module ableiten und hier eintragen.
         _modules = [new TodayModule(app), new CalendarModule(app), new RemindersModule(app), new TodosModule(app), new PomodoroModule(app),
-                    new StatsModule(app), new HistoryModule(app), new SettingsModule(app)];
+                    new StatsModule(app), new HistoryModule(app), new PhoneModule(app), new SettingsModule(app)];
         foreach (var m in _modules) AddItem(m);
 
         _dnd = Ui.IconBtn(Glyphs.Moon, "", () => app.SetDoNotDisturb(!app.DoNotDisturb));
@@ -42,7 +42,8 @@ public partial class MenuWindow : Window
 
         app.StateChanged += RefreshAll;
         app.Updater.Changed += RefreshAll;
-        Closed += (_, _) => { app.StateChanged -= RefreshAll; app.Updater.Changed -= RefreshAll; };
+        app.Sync.StatusChanged += RefreshAll;
+        Closed += (_, _) => { app.StateChanged -= RefreshAll; app.Updater.Changed -= RefreshAll; app.Sync.StatusChanged -= RefreshAll; };
         Open("heute");
     }
 

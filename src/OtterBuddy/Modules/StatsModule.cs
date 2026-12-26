@@ -29,7 +29,7 @@ sealed class StatsModule(App app) : Module(app)
         }
         Tile(0, "Heute", Store.BlocksOn(today));
         Tile(1, "Diese Woche", Store.BlocksThisWeek());
-        Tile(2, "Insgesamt", Store.Data.Blocks.Values.Sum());
+        Tile(2, "Insgesamt", Store.BlocksTotal);
         _root.Children.Add(tiles);
         _root.Children.Add(Ui.Section("Blöcke, letzte 7 Tage"));
 

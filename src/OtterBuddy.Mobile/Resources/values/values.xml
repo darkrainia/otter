@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <color name="cream">#FDECDA</color>
+  <color name="panel">#141210</color>
+  <style name="Otter" parent="@android:style/Theme.Material.NoActionBar">
+    <item name="android:windowBackground">@color/panel</item>
+    <item name="android:statusBarColor">@color/panel</item>
+    <item name="android:navigationBarColor">@color/panel</item>
+    <item name="android:colorAccent">#4A9EFF</item>
+  </style>
+</resources>

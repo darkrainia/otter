@@ -55,4 +55,6 @@ public sealed class AppData
     public List<LogEntry> Log { get; set; } = [];
     /// <summary>Erledigte Pomodoro-Blöcke je Tag (Schlüssel yyyy-MM-dd).</summary>
     public Dictionary<string, int> Blocks { get; set; } = [];
+    /// <summary>Blöcke anderer Geräte (Schlüssel yyyy-MM-dd:Gerät).</summary>
+    public Dictionary<string, int> OtherBlocks { get; set; } = [];
 }

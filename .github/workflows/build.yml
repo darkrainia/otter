@@ -62,6 +62,7 @@ jobs:
           path: shots
 
       - name: Release veröffentlichen
+        if: false
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -71,3 +72,56 @@ jobs:
           if ($da -contains $tag) { "Release $tag gibt es schon. Für ein neues die <Version> in OtterBuddy.csproj erhöhen."; exit 0 }
           vpk upload github --repoUrl "https://github.com/$env:GITHUB_REPOSITORY" --token $env:GH_TOKEN --outputDir releases --publish --tag $tag --releaseName "Otter Buddy $env:VERSION" --targetCommitish $env:GITHUB_SHA
           exit $LASTEXITCODE
+
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      PROJ: src/OtterBuddy.Mobile/OtterBuddy.Mobile.csproj
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: dotnet workload install android
+
+      - name: Test-App bauen
+        run: |
+          dotnet build tests/OtterBuddy.Tests -v q
+          dotnet publish $PROJ -c Release -p:TestBuild=true -o out-test
+          ls -la out-test/*.apk
+
+      - name: Abgleich gegen den Firestore-Emulator
+        run: |
+          echo '{"emulators":{"firestore":{"port":8080,"host":"0.0.0.0"},"ui":{"enabled":false}}}' > firebase.json
+          npx -y firebase-tools@latest emulators:start --only firestore --project demo-otter > /tmp/fs.log 2>&1 &
+          for i in $(seq 90); do curl -s localhost:8080 >/dev/null && break; sleep 1; done
+          dotnet run --no-build --project tests/OtterBuddy.Tests -- --firestore http://127.0.0.1:8080 || { tail -20 /tmp/fs.log; exit 1; }
+
+      - name: KVM freigeben
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+
+      - name: Handy-App bedienen
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: bash tools/test-android.sh out-test/de.darkrainia.otterbuddy-Signed.apk
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots-handy
+          path: shots
+      - name: TEMP Bilder
+        if: always()
+        run: for f in shots/handy-*.png; do convert "$f" -resize 400x "${f%.png}.jpg" || continue; echo "B64START $(basename ${f%.png}.jpg)"; base64 -w 4000 "${f%.png}.jpg" | sed 's/^/B64 /'; done

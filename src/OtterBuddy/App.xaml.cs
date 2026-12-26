@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using OtterBuddy.Core;
+using OtterBuddy.Core.Sync;
 
 namespace OtterBuddy;
 
@@ -25,6 +26,11 @@ public partial class App : Application
 
     internal Store Store { get; }
     internal Pomodoro Pomodoro { get; }
+    internal SyncEngine Sync { get; }
+    static readonly System.Net.Http.HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(20) };
+    readonly DispatcherTimer _syncTimer = new() { Interval = TimeSpan.FromSeconds(20) };
+    /// <summary>Beim Start erst abgleichen, damit nichts klingelt, was am Handy längst bestätigt ist.</summary>
+    DateTime _quietUntil;
     internal Updater Updater { get; } = new();
     internal OtterWindow Otter { get; private set; } = null!;
     internal BubbleWindow Bubble { get; private set; } = null!;
@@ -40,6 +46,7 @@ public partial class App : Application
         _folder = dataFolder ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "OtterBuddy");
         Store = new Store(Path.Combine(_folder, "daten.json"));
         Pomodoro = new Pomodoro(Store);
+        Sync = new SyncEngine(Store, Path.Combine(_folder, "sync.json"), p => new Firestore(p.Project, p.Vault, Http, SyncHost));
         DispatcherUnhandledException += (_, e) =>
         {
             try
@@ -64,6 +71,10 @@ public partial class App : Application
 
         _clock.Tick += (_, _) => Tick();
         _clock.Start();
+        _syncTimer.Tick += (_, _) => RunSync();
+        Store.Changed += () => { if (Sync.Paired && Sync.Collect()) SyncSoon(1.5); };
+        if (Sync.Paired) _quietUntil = DateTime.Now.AddSeconds(8);
+        SyncSoon(0);
         _gameWatch.Tick += (_, _) => WatchGame();
         _gameWatch.Start();
         _updates.Tick += (_, _) => CheckUpdates();
@@ -160,6 +171,28 @@ public partial class App : Application
         Store.Save();
     }
 
+    // ---- Abgleich
+    internal static string SyncHost { get; set; } = "https://firestore.googleapis.com";
+
+    /// <summary>In so vielen Sekunden abgleichen, danach wieder im normalen Takt.</summary>
+    internal void SyncSoon(double seconds)
+    {
+        _syncTimer.Stop();
+        if (seconds <= 0) { RunSync(); return; }
+        _syncTimer.Interval = TimeSpan.FromSeconds(seconds);
+        _syncTimer.Start();
+    }
+
+    async void RunSync()
+    {
+        _syncTimer.Stop();
+        if (!Sync.Paired) return;
+        await Sync.Sync();
+        _quietUntil = default;
+        _syncTimer.Interval = TimeSpan.FromSeconds(Sync.Error?.Problem == SyncProblem.Quota ? 1800 : Sync.Error is null ? 20 : 60);
+        _syncTimer.Start();
+    }
+
     // ---- Takt
     void Tick()
     {
@@ -167,12 +200,7 @@ public partial class App : Application
         Bubble.Tick();
 
         // Offene Meldungen; der Schlüssel erkennt, ob die Sprechblase noch zu einer davon gehört.
-        var due = new List<(Guid Id, DateTime At, Func<Speech> Speech)>();
-        if (!DoNotDisturb)
-        {
-            due.AddRange(Store.DueReminders().Select(r => (r.Id, r.NextAt, (Func<Speech>)(() => ReminderSpeech(r)))));
-            if (Store.DueAppointment() is { } o) due.Add((o.Item.Id, o.RemindAt!.Value, () => AppointmentSpeech(o)));
-        }
+        var due = DoNotDisturb || DateTime.Now < _quietUntil ? [] : Store.Alerts();
         Otter.Urgent = due.Count > 0;
         var showing = Bubble.Current?.Tag is Guid;
         if (showing && due.All(d => !d.Id.Equals(Bubble.Current!.Tag))) { Bubble.Dismiss(); showing = false; }
@@ -180,7 +208,7 @@ public partial class App : Application
         if (due.Count > 0 && !showing)
         {
             Chime();
-            Say(due.MinBy(d => d.At).Speech());
+            Say(due[0].Reminder is { } r ? ReminderSpeech(r) : AppointmentSpeech(due[0].Occurrence!));
         }
         else if (due.Count == 0 && Bubble.Current is null && _queue.TryDequeue(out var next)) Say(next);
 
