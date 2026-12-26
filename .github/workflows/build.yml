@@ -75,4 +75,4 @@ jobs:
 
       - name: TEMP Bilder
         if: always()
-        run: foreach($n in (Get-ChildItem shots | Where-Object { $_.Name -match '^live-(kreis|wue)|otter-d|kreis' }).BaseName){ "B64START $n.png"; [Convert]::ToBase64String([IO.File]::ReadAllBytes("$pwd\shots\$n.png")) -split '(.{4000})' | Where-Object {$_} | ForEach-Object {"B64 $_"} }
+        run: foreach($n in 'live-eingabe','live-eingetragen'){ "B64START $n.png"; [Convert]::ToBase64String([IO.File]::ReadAllBytes("$pwd\shots\$n.png")) -split '(.{4000})' | Where-Object {$_} | ForEach-Object {"B64 $_"} }

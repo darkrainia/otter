@@ -23,11 +23,14 @@ dort hilft die Einstellung „Randloses Fenster“.
 | Eingabe | wird zu |
 |---|---|
 | `Milch kaufen` | Todo |
-| `in 20 min Tee` | Erinnerung in 20 Minuten |
-| `morgen 9 Uhr Zahnarzt` | Erinnerung morgen, 09:00 |
-| `am Montag Bericht` | Erinnerung Montag, 09:00 |
-| `Termin: Freitag 15 Uhr Friseur` | Termin im Kalender |
+| `in 20 min Tee`, `um 18:30 Müll` | Erinnerung |
 | `werktags 7:30 Aufstehen` | Erinnerung Montag bis Freitag |
+| `am 31.12. um 16 Uhr Essen bei Mama` | Termin im Kalender |
+| `morgen von 16 bis 18 Uhr Kino` | Termin mit Ende |
+| `nächsten Samstag Flohmarkt` | ganztägiger Termin |
+| `jeden Montag 8 Uhr Meeting` | wöchentlicher Termin |
+
+Mit `Erinnerung:` oder `Termin:` davor legst du es selbst fest.
 
 ## Neue Version veröffentlichen
 

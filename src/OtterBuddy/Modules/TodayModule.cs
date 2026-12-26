@@ -9,7 +9,7 @@ sealed class TodayModule(App app) : Module(app)
     TextBox _quick = null!;
     TextBlock _hint = null!;
     StackPanel _list = null!;
-    const string Help = "Mit Zeitangabe wird es eine Erinnerung, ohne ein Todo. Mit „Termin:“ davor kommt es in den Kalender.";
+    const string Help = "Mit Tag: Kalender. Nur mit Uhrzeit: Erinnerung. Sonst: Todo.";
 
     public override string Id => "heute";
     public override string Title => "Heute";
@@ -18,7 +18,7 @@ sealed class TodayModule(App app) : Module(app)
 
     public override FrameworkElement Open()
     {
-        _quick = Ui.Field("z. B. morgen 9 Uhr Zahnarzt", Add);
+        _quick = Ui.Field("z. B. am 31.12. um 16 Uhr Essen bei Mama", Add);
         _hint = Ui.Text(Help, 12, "Text3");
         _hint.Margin = new Thickness(2, 6, 0, 0);
         _quick.TextChanged += (_, _) => Preview();
@@ -28,39 +28,38 @@ sealed class TodayModule(App app) : Module(app)
 
     public override void Focus() => _quick.Focus();
 
-    const string Prefix = "termin:";
-    bool IsAppointment => _quick.Text.TrimStart().StartsWith(Prefix, StringComparison.OrdinalIgnoreCase);
-    QuickEntry Read() => QuickParser.Parse(IsAppointment ? _quick.Text.TrimStart()[Prefix.Length..] : _quick.Text, DateTime.Now);
-
     void Preview()
     {
-        var q = Read();
-        if (IsAppointment)
+        var q = QuickParser.Parse(_quick.Text, DateTime.Now);
+        _hint.Text = q.Text.Length == 0 ? Help : q switch
         {
-            _hint.Text = q.Due is { } at && q.Text.Length > 0 ? $"Termin „{q.Text}“: {Ui.When(at)}, eine Stunde lang" : "Termin: Sag noch, wann. Zum Beispiel „Termin: Freitag 15 Uhr Friseur“.";
-            return;
-        }
-        _hint.Text = q.Text.Length == 0 ? Help
-            : q.Due is { } d ? $"Erinnerung „{q.Text}“: {Ui.When(d)}{RemindersModule.Suffix(q.Repeat)}"
-            : $"Todo „{q.Text}“";
+            { Kind: QuickKind.Todo } => $"Todo „{q.Text}“",
+            { Due: null } => "Sag noch, wann. Zum Beispiel „Freitag 15 Uhr“.",
+            { Kind: QuickKind.Reminder } => $"Erinnerung „{q.Text}“: {Ui.When(q.Due.Value)}{RemindersModule.Suffix(q.Repeat)}",
+            _ => Describe(q.ToAppointment(null)),
+        };
     }
+
+    static string Describe(Appointment a) =>
+        $"Kalender „{a.Title}“: {Ui.Date(a.Start)}, {Ui.Day(a.Start)}, {CalendarModule.Span(new Occurrence(a, a.Start))}{(a.Series == Series.Weekly ? ", wöchentlich" : "")}";
 
     void Add()
     {
-        var q = Read();
-        if (q.Text.Length == 0) return;
-        if (IsAppointment)
+        var q = QuickParser.Parse(_quick.Text, DateTime.Now);
+        if (q.Text.Length == 0 || q.Kind != QuickKind.Todo && q.Due is null) return;
+        var done = "";
+        switch (q.Kind)
         {
-            if (q.Due is not { } at) return;
-            Store.SaveAppointment(new Appointment
-            {
-                Title = q.Text, Start = at, End = at.AddHours(1), LeadMinutes = Store.Settings.DefaultLeadMinutes,
-                Series = q.Repeat == Repeat.Weekly ? Series.Weekly : Series.None,
-            });
+            case QuickKind.Todo: Store.AddTodo(q.Text); break;
+            case QuickKind.Reminder: Store.AddReminder(q.Text, q.Due!.Value, q.Repeat); break;
+            default:
+                var a = q.ToAppointment(Store.Settings.DefaultLeadMinutes);
+                Store.SaveAppointment(a);
+                done = "Eingetragen. " + Describe(a);     // steht sonst auf einer anderen Seite
+                break;
         }
-        else
-        if (q.Due is { } d) Store.AddReminder(q.Text, d, q.Repeat); else Store.AddTodo(q.Text);
         _quick.Clear();
+        if (done.Length > 0) _hint.Text = done;
         _quick.Focus();
     }
 

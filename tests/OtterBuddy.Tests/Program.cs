@@ -10,28 +10,51 @@ void Eq<T>(T got, T want, string what)
 
 var now = new DateTime(2026, 12, 26, 14, 30, 0); // Samstag
 DateTime D(int m, int d, int h, int min = 0, int y = 2026) => new(y, m, d, h, min, 0);
-void Q(string s, string text, DateTime? due, Repeat r = Repeat.None) => Eq(QuickParser.Parse(s, now), new QuickEntry(text, due, r), s);
+const QuickKind Todo = QuickKind.Todo, Rem = QuickKind.Reminder, Ap = QuickKind.Appointment;
+void Q(string s, QuickKind k, string text, DateTime? due = null, Repeat r = Repeat.None, bool time = true, double? hours = null)
+{
+    var e = QuickParser.Parse(s, now);
+    Eq((e.Kind, e.Text, e.Due, e.Repeat, e.HasTime, e.Length?.TotalHours), (k, text, due, r, due is not null && time, hours), s);
+}
 
-Q("Milch kaufen", "Milch kaufen", null);
-Q("in 20 min Tee", "Tee", now.AddMinutes(20));
-Q("Wäsche in 2 Stunden", "Wäsche", now.AddHours(2));
-Q("um 18:30 Müll rausbringen", "Müll rausbringen", D(12, 26, 18, 30));
-Q("Müll rausbringen um 9", "Müll rausbringen", D(12, 27, 9));
-Q("morgen 9 Uhr Zahnarzt", "Zahnarzt", D(12, 27, 9));
-Q("morgen Oma anrufen", "Oma anrufen", D(12, 27, 9));
-Q("übermorgen um 8 Sport", "Sport", D(12, 28, 8));
-Q("heute aufräumen", "heute aufräumen", null);
-Q("Bericht für Montag", "Bericht für Montag", null);
-Q("am Montag Bericht", "Bericht", D(12, 28, 9));
-Q("Samstag 10:00 Markt", "Markt", D(1, 2, 10, 0, 2027));
-Q("täglich um 9 Medis", "Medis", D(12, 27, 9), Repeat.Daily);
-Q("jeden Montag 8 Uhr Meeting", "Meeting", D(12, 28, 8), Repeat.Weekly);
-Q("werktags 7:00 Aufstehen", "Aufstehen", D(12, 28, 7), Repeat.Weekdays);
-Q("31.12. 20 Uhr Party", "Party", D(12, 31, 20));
-Q("am 03.01. Rechnung", "Rechnung", D(1, 3, 9, 0, 2027));
-Q("31.02. Unsinn", "31.02. Unsinn", null);
-Q("3 Äpfel kaufen", "3 Äpfel kaufen", null);
-Q("um 18:30", "um 18:30", D(12, 26, 18, 30));
+Q("Milch kaufen", Todo, "Milch kaufen");
+Q("3 Äpfel kaufen", Todo, "3 Äpfel kaufen");
+Q("heute aufräumen", Todo, "heute aufräumen");
+Q("Bericht für Montag", Todo, "Bericht für Montag");
+Q("Version 1.2 testen", Todo, "Version 1.2 testen");
+Q("31.02. Unsinn", Todo, "31.02. Unsinn");
+Q("in 20 min Tee", Rem, "Tee", now.AddMinutes(20));
+Q("Wäsche in 2 Stunden", Rem, "Wäsche", now.AddHours(2));
+Q("um 18:30 Müll rausbringen", Rem, "Müll rausbringen", D(12, 26, 18, 30));
+Q("um 18.30 Uhr Müll", Rem, "Müll", D(12, 26, 18, 30));
+Q("Müll rausbringen um 9", Rem, "Müll rausbringen", D(12, 27, 9));
+Q("um 18:30", Rem, "um 18:30", D(12, 26, 18, 30));
+Q("täglich um 9 Medis", Rem, "Medis", D(12, 27, 9), Repeat.Daily);
+Q("werktags 7:00 Aufstehen", Rem, "Aufstehen", D(12, 28, 7), Repeat.Weekdays);
+Q("Erinnerung: morgen 9 Uhr Oma anrufen", Rem, "Oma anrufen", D(12, 27, 9));
+Q("am 31.12 um 16 uhr essen bei Mama", Ap, "essen bei Mama", D(12, 31, 16));
+Q("Essen bei Mama am 31.12. um 16 Uhr", Ap, "Essen bei Mama", D(12, 31, 16));
+Q("31.12 um 16 Uhr Essen", Ap, "Essen", D(12, 31, 16));
+Q("31.12 16:30 Essen", Ap, "Essen", D(12, 31, 16, 30));
+Q("31.12. 20 Uhr Party", Ap, "Party", D(12, 31, 20));
+Q("am 03.01. Rechnung", Ap, "Rechnung", D(1, 3, 9, 0, 2027), time: false);
+Q("am 5.6.2027 Hochzeit", Ap, "Hochzeit", D(6, 5, 9, 0, 2027), time: false);
+Q("nächsten Samstag Flohmarkt", Ap, "Flohmarkt", D(1, 2, 9, 0, 2027), time: false);
+Q("nächsten Samstag 10 Uhr Flohmarkt", Ap, "Flohmarkt", D(1, 2, 10, 0, 2027));
+Q("nächsten Samstag 20 Uhr Kino", Ap, "Kino", D(1, 2, 20, 0, 2027));
+Q("Samstag 20 Uhr Kino", Ap, "Kino", D(12, 26, 20));
+Q("am Montag Bericht", Ap, "Bericht", D(12, 28, 9), time: false);
+Q("Samstag 10:00 Markt", Ap, "Markt", D(1, 2, 10, 0, 2027));
+Q("morgen 9 Uhr Zahnarzt", Ap, "Zahnarzt", D(12, 27, 9));
+Q("morgen Oma besuchen", Ap, "Oma besuchen", D(12, 27, 9), time: false);
+Q("übermorgen um 8 Sport", Ap, "Sport", D(12, 28, 8));
+Q("jeden Montag 8 Uhr Meeting", Ap, "Meeting", D(12, 28, 8), Repeat.Weekly);
+Q("morgen von 16 bis 18 Uhr Kino", Ap, "Kino", D(12, 27, 16), hours: 2);
+Q("Freitag 14:30-16:00 Workshop", Ap, "Workshop", D(1, 1, 14, 30, 2027), hours: 1.5);
+Q("Freitag 22 bis 2 Uhr Party", Ap, "Party", D(1, 1, 22, 0, 2027), hours: 4);
+Q("Termin: um 18 Uhr Friseur", Ap, "Friseur", D(12, 26, 18));
+var all = QuickParser.Parse("nächsten Samstag Flohmarkt", now).ToAppointment(60);
+Eq((all.AllDay, all.Start, all.End), (true, D(1, 2, 0, 0, 2027), D(1, 2, 0, 0, 2027)), "ohne Uhrzeit ganztägig");
 
 var dir = Directory.CreateTempSubdirectory().FullName;
 var file = Path.Combine(dir, "x", "daten.json");

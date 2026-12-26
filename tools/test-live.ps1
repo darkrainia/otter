@@ -46,13 +46,16 @@ $c = Middle 'Nochmal'; Click @c; Start-Sleep 1; Check 'Nochmal würfelt wieder' 
 Start-Sleep 6; $c = Px 262 415; Click @c; Start-Sleep 1; Cap 'live-muenze'; Start-Sleep 6
 
 Click $belly[0] $belly[1] 8 16
+[Windows.Forms.Clipboard]::SetText('nächsten Samstag Flohmarkt'); [Windows.Forms.SendKeys]::SendWait('^v'); Start-Sleep -m 500; Cap 'live-eingabe'
+[Windows.Forms.SendKeys]::SendWait('{ENTER}'); Start-Sleep 1; Cap 'live-eingetragen'
+Check 'Schnelleingabe landet im Kalender' (@((Data).Appointments | Where-Object { $_.Title -eq 'Flohmarkt' -and $_.AllDay }).Count -eq 1)
 $c = Middle 'Kalender'; Click @c
 $tomorrow = (Get-Date).AddDays(1).ToString('d. MMMM yyyy', [Globalization.CultureInfo]'de-DE')
 $c = Middle $tomorrow; [M]::SetCursorPos($c[0], $c[1]) | Out-Null; Start-Sleep -m 300
 foreach ($k in 1..2) { [M]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); [M]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -m 90 }
 Start-Sleep 1; Cap 'live-termin'
 [Windows.Forms.SendKeys]::SendWait('Friseur{ENTER}'); Start-Sleep 1; Cap 'live-kalender'
-$saved = @((Data).Appointments)
+$saved = @((Data).Appointments | Where-Object { $_.Title -eq 'Friseur' })
 Check 'Termin per Doppelklick angelegt' ($saved.Count -eq 1 -and $saved[0].Title -eq 'Friseur' -and ([datetime]$saved[0].Start).Date -eq (Get-Date).Date.AddDays(1) -and $saved[0].LeadMinutes -eq 60)
 
 # Ein "Spiel": randloses Fenster über den ganzen Bildschirm
