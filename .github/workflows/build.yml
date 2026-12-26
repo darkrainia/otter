@@ -57,7 +57,14 @@ jobs:
         with:
           name: shots
           path: shots
-#RELEASE
-      - name: TEMP Bilder
-        if: always()
-        run: foreach($n in 'menue-heute','menue-erinnerungen','otter-schlaeft'){ "B64START $n.png"; [Convert]::ToBase64String([IO.File]::ReadAllBytes("$pwd\shots\$n.png")) -split '(.{4000})' | Where-Object {$_} | ForEach-Object {"B64 $_"} }
+
+      - name: Release veröffentlichen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "v$env:VERSION"
+          $da = gh api "repos/$env:GITHUB_REPOSITORY/releases" --jq '.[].tag_name'
+          if ($LASTEXITCODE) { exit 1 }
+          if ($da -contains $tag) { "Release $tag gibt es schon. Für ein neues die <Version> in OtterBuddy.csproj erhöhen."; exit 0 }
+          vpk upload github --repoUrl "https://github.com/$env:GITHUB_REPOSITORY" --token $env:GH_TOKEN --outputDir releases --publish --tag $tag --releaseName "Otter Buddy $env:VERSION" --targetCommitish $env:GITHUB_SHA
+          exit $LASTEXITCODE
