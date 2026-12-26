@@ -6,8 +6,6 @@ using System.Windows.Threading;
 
 namespace OtterBuddy;
 
-public enum Toy { Die, Coin }
-
 /// <summary>Der Otter selbst: Bild, Animation, Ziehen und Klicken.</summary>
 public partial class OtterWindow : Window
 {
@@ -27,16 +25,20 @@ public partial class OtterWindow : Window
     public bool Asleep { get; private set; }
 
     public event Action? Clicked;
-    /// <summary>Würfel (1–20) oder Münze (1 = Kopf, 2 = Zahl) ist gefallen.</summary>
-    public event Action<Toy, int>? Played;
+    /// <summary>Gefallen: Seitenzahl des Würfels und Ergebnis. Die Münze hat 2 Seiten (1 = Kopf, 2 = Zahl).</summary>
+    public event Action<int, int>? Played;
+    /// <summary>Linke Pfote gedrückt, Stelle auf dem Bildschirm.</summary>
+    public event Action<Point>? DiceRequested;
+    /// <summary>Der Otter wird gleich gezogen.</summary>
+    public event Action? DragStarted;
 
     // Vorder- und Hinterpfoten im Otter-Bild (456 x 598), links und rechts vom Betrachter aus
     static readonly Rect[] LeftPaws = [new(116, 372, 86, 74), new(64, 506, 102, 90)];
     static readonly Rect[] RightPaws = [new(224, 372, 90, 74), new(250, 506, 102, 90)];
     const double RollTime = 1.1, ToyTime = 5;
     double _toyStart = -100;
-    Toy _toy;
-    int _result;
+    TextBlock? _number;
+    int _sides, _result;
     bool _toyDone = true;
     Point _toyFrom;
 
@@ -65,6 +67,7 @@ public partial class OtterWindow : Window
             _pressed = false;
             Box.ReleaseMouseCapture();
             Touch();
+            DragStarted?.Invoke();
             DragMove();
             Dropped?.Invoke();
         };
@@ -75,8 +78,8 @@ public partial class OtterWindow : Window
             _pressed = false;
             Touch();
             var p = e.GetPosition(Stage);
-            if (LeftPaws.Any(r => r.Contains(p))) Play(Toy.Die, p);
-            else if (RightPaws.Any(r => r.Contains(p))) Play(Toy.Coin, p);
+            if (LeftPaws.Any(r => r.Contains(p))) DiceRequested?.Invoke(ToScreen(p));
+            else if (RightPaws.Any(r => r.Contains(p))) Play(2, p);
             else Clicked?.Invoke();
         };
         Box.MouseRightButtonUp += (_, _) => { Touch(); MenuRequested?.Invoke(); };
@@ -98,16 +101,34 @@ public partial class OtterWindow : Window
         BadgeText.Visibility = string.IsNullOrEmpty(text) ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    public void Play(Toy toy, Point from)
+    double StageScale => Box.ActualWidth / Stage.Width;
+    Point ToScreen(Point stage) => new(Figure.X + stage.X * StageScale, Figure.Y + stage.Y * StageScale);
+
+    /// <summary>Wirft einen Würfel, der an dieser Stelle des Bildschirms schwebt.</summary>
+    public void Roll(int sides, Point screen)
+    {
+        var p = new Point((screen.X - Figure.X) / StageScale, (screen.Y - Figure.Y) / StageScale);
+        Play(sides, new Point(Math.Clamp(p.X, 0, Stage.Width), Math.Clamp(p.Y, 60, Stage.Height - 60)));
+    }
+
+    public void Play(int sides, Point from)
     {
         if (!_toyDone) return;
-        _toy = toy;
-        _result = System.Security.Cryptography.RandomNumberGenerator.GetInt32(1, toy == Toy.Die ? 21 : 3);
+        Touch();
+        _sides = sides;
+        _result = System.Security.Cryptography.RandomNumberGenerator.GetInt32(1, sides + 1);
+        DieBox.Children.Clear();
+        _number = null;
+        if (sides > 2)
+        {
+            var (art, label) = DieArt.Build(sides);
+            DieBox.Children.Add(art);
+            _number = label;
+        }
         _toyFrom = from;
         _toyStart = _t;
         _toyDone = false;
-        Show(Die, toy == Toy.Die);
-        Show(Coin, toy == Toy.Coin);
+        Show(Coin, sides == 2);
     }
 
     void StepToy()
@@ -121,11 +142,11 @@ public partial class OtterWindow : Window
         Canvas.SetTop(ToyBox, _toyFrom.Y + (468 - _toyFrom.Y) * ease - Math.Sin(p * Math.PI) * 330 - 100);
         var size = .45 + .4 * ease;
         var side = _result;
-        if (_toy == Toy.Die)
+        if (_number is not null)
         {
             ToyTurn.Angle = (1 - ease) * -900;
-            if (p < .85) side = _rnd.Next(1, 21);
-            DieNumber.Text = side.ToString();
+            if (p < .85) side = _rnd.Next(1, _sides + 1);
+            DieArt.Write(_number, side.ToString());
             ToyScale.ScaleX = ToyScale.ScaleY = size;
         }
         else
@@ -141,7 +162,7 @@ public partial class OtterWindow : Window
         ToyBox.Opacity = Math.Clamp((ToyTime - t) * 2, 0, 1);
         if (p < 1 || _toyDone) return;
         _toyDone = true;
-        Played?.Invoke(_toy, _result);
+        Played?.Invoke(_sides, _result);
     }
 
     /// <summary>Ein Bild der Animation. Öffentlich, damit sich Zustände auch ohne Warten rendern lassen.</summary>

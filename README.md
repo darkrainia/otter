@@ -4,7 +4,7 @@ Ein kleiner Otter, der auf dem Windows-Bildschirm wohnt und an Dinge erinnert.
 
 - **Linksklick:** dein Tag auf einen Blick
 - **Rechtsklick:** Menü mit Kalender, Erinnerungen, Todos, Pomodoro, Statistik, Verlauf und Einstellungen
-- **Linke Pfote:** würfelt einen W20, **rechte Pfote:** wirft eine Münze (links und rechts im Bild)
+- **Linke Pfote:** lässt D4, D6, D8, D10, D12, D20 und D100 um den Otter schweben, ein Klick darauf würfelt; **rechte Pfote:** wirft eine Münze (links und rechts im Bild)
 - **Ziehen:** verschiebt den Otter, die Position merkt er sich
 
 ## Installieren

@@ -32,7 +32,17 @@ function Px($x, $y) { [int]($s.X + 16 + $x * 150 / 456), [int]($s.Y + 34 + $y * 
 $belly = Px 215 300
 Check 'Otter ist anklickbar' ([M]::PidAt($belly[0], $belly[1]) -eq $p.Id)
 Click @belly; Click @belly      # Begrüssung -> Tag -> zu
-$c = Px 170 415; Click @c; Start-Sleep 1; Cap 'live-wuerfel'
+$c = Px 170 415; Click @c; Start-Sleep 1; Cap 'live-kreis-ecke'
+$screen = [Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+$names = 'D4', 'D6', 'D8', 'D10', 'D12', 'D20', 'D100'
+$places = $names | ForEach-Object { , (Middle $_) }
+Check 'Alle Würfel sichtbar' (-not ($places | Where-Object { -not $screen.Contains($_[0], $_[1]) }))
+$tight = 0; foreach ($i in 0..5) { foreach ($j in ($i + 1)..6) { if ([Math]::Sqrt([Math]::Pow($places[$i][0] - $places[$j][0], 2) + [Math]::Pow($places[$i][1] - $places[$j][1], 2)) -lt 42) { $tight++ } } }
+Check 'Kein Würfel verdeckt einen anderen' ($tight -eq 0)
+$c = Middle 'D8'; Click @c; Start-Sleep 1; Cap 'live-wuerfel'
+Check 'Würfel sind nach der Wahl weg' (-not (Find 'D8'))
+Check 'Ergebnis vom D8' ([bool](Find 'mit dem D8'))
+$c = Middle 'Nochmal'; Click @c; Start-Sleep 1; Check 'Nochmal würfelt wieder' ([bool](Find 'mit dem D8'))
 Start-Sleep 6; $c = Px 262 415; Click @c; Start-Sleep 1; Cap 'live-muenze'; Start-Sleep 6
 
 Click $belly[0] $belly[1] 8 16
@@ -56,6 +66,13 @@ Check 'Menü ist im Spiel ausgeblendet' (-not (Find 'Neuer Termin'))
 $game.Kill(); Start-Sleep 2
 Check 'Menü kommt danach zurück' ([bool](Find 'Neuer Termin'))
 Check 'Danach wieder anklickbar' ([M]::PidAt($belly[0], $belly[1]) -eq $p.Id)
+# In die Mitte ziehen: dort schweben die Würfel rundherum
+[M]::SetCursorPos($belly[0], $belly[1]) | Out-Null; Start-Sleep -m 300; [M]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero)
+foreach ($k in 1..20) { [M]::SetCursorPos($belly[0] - 19 * $k, $belly[1] - 11 * $k) | Out-Null; Start-Sleep -m 20 }
+[M]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero); Start-Sleep 1
+Click ($belly[0] - 380) ($belly[1] - 220) 8 16      # Menü zu
+$s = (Data).Settings; $c = Px 170 415; Click @c; Start-Sleep 1; Cap 'live-kreis-mitte'
+Check 'Auch in der Mitte alle da' (-not ($names | Where-Object { -not (Find $_) }))
 Check 'Keine Fehler protokolliert' (-not (Test-Path "$d\fehler.log"))
 if (Test-Path "$d\fehler.log") { Get-Content "$d\fehler.log" }
 $p.Kill()

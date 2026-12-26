@@ -21,6 +21,7 @@ public partial class App : Application
     readonly DispatcherTimer _updates = new() { Interval = TimeSpan.FromHours(6) };
     SoundPlayer? _chime;
     MenuWindow? _menu;
+    DiceWindow? _dice;
 
     internal Store Store { get; }
     internal Pomodoro Pomodoro { get; }
@@ -96,6 +97,8 @@ public partial class App : Application
         Bubble = new BubbleWindow();
         Otter.Clicked += Overview;
         Otter.Played += OnPlayed;
+        Otter.DiceRequested += ToggleDice;
+        Otter.DragStarted += () => _dice?.Close();
         Otter.MenuRequested += ToggleMenu;
         Otter.Dropped += () => { KeepOnScreen(); Follow(); };
         Otter.LocationChanged += (_, _) => { if (Bubble.IsVisible) Bubble.MoveTo(Otter.Figure); };
@@ -240,6 +243,7 @@ public partial class App : Application
 
     void Overview()
     {
+        _dice?.Close();
         if (Bubble.Current?.Tag is Guid) return;            // offene Erinnerung nicht verdecken
         if (Bubble.Current?.Tag is "tag") { Bubble.Dismiss(); return; }
         Say(OverviewSpeech());
@@ -271,6 +275,7 @@ public partial class App : Application
         var inGame = full || Native.CursorHidden();
         Native.SetClickThrough(Otter, inGame);
         Native.SetClickThrough(Bubble, inGame);
+        if (full) _dice?.Close();
         if (full != _inGame)
         {
             _inGame = full;
@@ -282,18 +287,35 @@ public partial class App : Application
     }
 
     // ---- Pfoten
-    void OnPlayed(Toy toy, int result)
+    void ToggleDice(Point paw)
     {
-        var s = toy == Toy.Die
-            ? result switch
-            {
-                20 => new Speech("Natürliche 20!", "Kritischer Erfolg.", [], Seconds: 6),
-                1 => new Speech("Eine 1 …", "Kritischer Patzer. Das war bestimmt der Würfel.", [], Seconds: 6),
-                _ => new Speech($"Du würfelst eine {result}", "", [], Seconds: 5),
-            }
-            : new Speech(result == 1 ? "Kopf!" : "Zahl!", "", [], Seconds: 5);
-        if (toy == Toy.Die && result == 20) Otter.Celebrate();
-        if (Bubble.Current is null || Bubble.Current.Buttons.Length == 0) Say(s);   // wichtige Meldungen nicht verdecken
+        if (_dice is not null) { _dice.Close(); return; }
+        if (Bubble.Current?.Tag is "tag" or "wurf") Bubble.Dismiss();
+        var f = Otter.Figure;
+        _dice = new DiceWindow(f, paw, Native.WorkArea(Otter, new Point(f.X + f.Width / 2, f.Y + f.Height / 2)));
+        _dice.Closed += (_, _) => _dice = null;
+        _dice.Picked += (sides, at) => { _dice?.Close(); Otter.Roll(sides, at); };
+        _dice.Show();
+    }
+
+    internal DiceWindow? Dice => _dice;
+    internal void OpenDice() { if (_dice is null) ToggleDice(new Point(Otter.Figure.X + 50, Otter.Figure.Y + 130)); }
+
+    void OnPlayed(int sides, int result)
+    {
+        void Again() => Otter.Play(sides, new Point(sides == 2 ? 262 : 170, 415));
+        var (head, body) = (sides, result) switch
+        {
+            (2, 1) => ("Kopf!", ""),
+            (2, _) => ("Zahl!", ""),
+            (20, 20) => ("Natürliche 20!", "Kritischer Erfolg."),
+            (20, 1) => ("Eine 1 …", "Kritischer Patzer. Das war bestimmt der Würfel."),
+            _ => ($"Du würfelst eine {result}", $"mit dem D{sides}"),
+        };
+        if ((sides, result) is (20, 20) or (100, 100)) Otter.Celebrate();
+        // Wichtige Meldungen nicht verdecken
+        if (Bubble.Current is null or { Tag: "wurf" or "tag" } or { Buttons.Length: 0 })
+            Say(new Speech(head, body, [new("Nochmal", Again)], "wurf", 7));
     }
 
     // ---- Schalter

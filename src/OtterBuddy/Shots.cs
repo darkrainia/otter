@@ -41,8 +41,10 @@ static class Shots
 
         Steps(20); await Snap(app.Otter, "otter-wach");
         app.Otter.Celebrate(); Steps(25); await Snap(app.Otter, "otter-froh"); Steps(90);
-        app.Otter.Play(Toy.Die, new Point(170, 415)); Steps(14); await Snap(app.Otter, "otter-wurf"); Steps(40); await Snap(app.Otter, "otter-w20"); Steps(160);
-        app.Otter.Play(Toy.Coin, new Point(262, 415)); Steps(60); await Snap(app.Otter, "otter-muenze"); Steps(160);
+        app.OpenDice(); for (var i = 0; i < 40; i++) app.Dice!.Step(.033);
+        await Snap(app.Dice!, "wuerfelkreis"); app.Dice!.Close();
+        foreach (var sides in DieArt.All) { app.Otter.Play(sides, new Point(170, 415)); Steps(50); await Snap(app.Otter, $"otter-d{sides}"); Steps(160); }
+        app.Otter.Play(2, new Point(262, 415)); Steps(60); await Snap(app.Otter, "otter-muenze"); Steps(160);
         app.Pomodoro.StartWork(); app.Pomodoro.Skip();
         app.Otter.OnBreak = true; Steps(60); await Snap(app.Otter, "otter-schlaeft");
         app.Pomodoro.StartWork();

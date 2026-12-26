@@ -13,7 +13,7 @@
     <Product>Otter Buddy</Product>
     <SatelliteResourceLanguages>de</SatelliteResourceLanguages>
     <!-- Neue Version = diese Zahl erhöhen und auf main pushen. Den Rest macht GitHub Actions. -->
-    <Version>1.1.0</Version>
+    <Version>1.2.0</Version>
   </PropertyGroup>
 
   <ItemGroup>
