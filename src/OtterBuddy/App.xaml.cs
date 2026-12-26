@@ -15,6 +15,9 @@ public partial class App : Application
     readonly EventWaitHandle _wake;
     readonly Queue<Speech> _queue = new();
     readonly DispatcherTimer _clock = new() { Interval = TimeSpan.FromSeconds(1) };
+    readonly DispatcherTimer _gameWatch = new() { Interval = TimeSpan.FromMilliseconds(200) };
+    bool _inGame;
+    int _watchCount;
     readonly DispatcherTimer _updates = new() { Interval = TimeSpan.FromHours(6) };
     SoundPlayer? _chime;
     MenuWindow? _menu;
@@ -60,6 +63,8 @@ public partial class App : Application
 
         _clock.Tick += (_, _) => Tick();
         _clock.Start();
+        _gameWatch.Tick += (_, _) => WatchGame();
+        _gameWatch.Start();
         _updates.Tick += (_, _) => CheckUpdates();
         _updates.Start();
         CheckUpdates();
@@ -78,7 +83,7 @@ public partial class App : Application
             Store.Settings.Welcomed = true;
             Store.Save();
             Otter.Celebrate();
-            Say(new Speech("Hallo! Ich wohne jetzt hier.", "Linksklick zeigt dir deinen Tag, Rechtsklick öffnet das Menü. Ziehen kannst du mich auch.",
+            Say(new Speech("Hallo! Ich wohne jetzt hier.", "Linksklick zeigt dir deinen Tag, Rechtsklick öffnet das Menü. Ziehen kannst du mich auch. Und drück mal meine Pfoten!",
                 [new("Menü öffnen", () => OpenMenu(), true)]));
         }
     }
@@ -90,6 +95,7 @@ public partial class App : Application
         Otter.Show();
         Bubble = new BubbleWindow();
         Otter.Clicked += Overview;
+        Otter.Played += OnPlayed;
         Otter.MenuRequested += ToggleMenu;
         Otter.Dropped += () => { KeepOnScreen(); Follow(); };
         Otter.LocationChanged += (_, _) => { if (Bubble.IsVisible) Bubble.MoveTo(Otter.Figure); };
@@ -246,15 +252,46 @@ public partial class App : Application
         var open = Store.Data.Todos.Where(t => !t.Done).ToList();
         var lines = new List<string>();
         var dates = Store.AppointmentsOn(now).Where(o => o.Over > now).ToList();
-        lines.AddRange(dates.Take(3).Select(o => $"{(o.Item.AllDay ? "Ganztägig" : o.Start.Date < now.Date ? "Läuft" : $"{o.Start:HH:mm}")}  {o.Item.Title}"));
-        if (dates.Count > 3) lines.Add($"und {Ui.Count(dates.Count - 3, "weiterer Termin", "weitere Termine")}");
-        lines.AddRange(today.Take(3).Select(r => $"{r.NextAt:HH:mm}  {r.Text}"));
-        if (today.Count > 3) lines.Add($"und {Ui.Count(today.Count - 3, "weitere Erinnerung", "weitere Erinnerungen")}");
+        var plan = dates.Select(o => (At: o.Item.AllDay ? now.Date : o.Start, Text: $"{(o.Item.AllDay ? "Ganztägig" : o.Start.Date < now.Date ? "Läuft" : $"{o.Start:HH:mm}")}  {o.Item.Title}"))
+            .Concat(today.Select(r => (At: r.NextAt, Text: $"{r.NextAt:HH:mm}  {r.Text}"))).OrderBy(x => x.At).Select(x => x.Text).ToList();
+        lines.AddRange(plan.Take(5));
+        if (plan.Count > 5) lines.Add($"und {plan.Count - 5} weitere");
         if (dates.Count == 0 && today.Count == 0 && open.Count == 0) lines.Add("Heute steht nichts an.");
         if (open.Count > 0) lines.Add($"{Ui.Count(open.Count, "Todo", "Todos")} offen, zuerst: {open[0].Text}");
         var blocks = Store.BlocksOn(now);
         if (blocks > 0) lines.Add($"{Ui.Count(blocks, "Pomodoro-Block", "Pomodoro-Blöcke")} geschafft");
         return new Speech("Dein Tag", string.Join("\n", lines), [new("Menü öffnen", () => OpenMenu(), true)], "tag", 15);
+    }
+
+    // ---- Spiele
+    /// <summary>Im Spiel bleibt der Otter vorne, lässt die Maus aber durch. So taucht über ihm kein Mauszeiger auf.</summary>
+    void WatchGame()
+    {
+        var full = Native.FullscreenAppOver(Otter);
+        var inGame = full || Native.CursorHidden();
+        Native.SetClickThrough(Otter, inGame);
+        Native.SetClickThrough(Bubble, inGame);
+        if (full != _inGame)
+        {
+            _inGame = full;
+            if (_menu is not null) _menu.Topmost = !full;
+        }
+        if (full && _watchCount++ % 10 == 0) { Native.BringToFront(Otter); Native.BringToFront(Bubble); }
+    }
+
+    // ---- Pfoten
+    void OnPlayed(Toy toy, int result)
+    {
+        var s = toy == Toy.Die
+            ? result switch
+            {
+                20 => new Speech("Natürliche 20!", "Kritischer Erfolg.", [], Seconds: 6),
+                1 => new Speech("Eine 1 …", "Kritischer Patzer. Das war bestimmt der Würfel.", [], Seconds: 6),
+                _ => new Speech($"Du würfelst eine {result}", "", [], Seconds: 5),
+            }
+            : new Speech(result == 1 ? "Kopf!" : "Zahl!", "", [], Seconds: 5);
+        if (toy == Toy.Die && result == 20) Otter.Celebrate();
+        if (Bubble.Current is null || Bubble.Current.Buttons.Length == 0) Say(s);   // wichtige Meldungen nicht verdecken
     }
 
     // ---- Schalter

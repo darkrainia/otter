@@ -49,6 +49,9 @@ jobs:
           if (Test-Path "$env:RUNNER_TEMP\daten\fehler.log") { Get-Content "$env:RUNNER_TEMP\daten\fehler.log" }
           if ((Get-ChildItem shots).Count -lt 12) { exit 1 }
 
+      - name: Mit Maus und Tastatur bedienen
+        run: ./tools/test-live.ps1
+
       - name: Installieren, aktualisieren, deinstallieren
         run: ./tools/test-installer.ps1
 
@@ -71,4 +74,4 @@ jobs:
 
       - name: TEMP Bilder
         if: always()
-        run: foreach($n in 'menue-heute','menue-kalender','menue-termin','menue-einstellungen','blase-termin','blase-tag'){ "B64START $n.png"; [Convert]::ToBase64String([IO.File]::ReadAllBytes("$pwd\shots\$n.png")) -split '(.{4000})' | Where-Object {$_} | ForEach-Object {"B64 $_"} }
+        run: foreach($n in (Get-ChildItem shots | Where-Object { $_.Name -match '^live|otter-w|otter-m' }).BaseName){ "B64START $n.png"; [Convert]::ToBase64String([IO.File]::ReadAllBytes("$pwd\shots\$n.png")) -split '(.{4000})' | Where-Object {$_} | ForEach-Object {"B64 $_"} }

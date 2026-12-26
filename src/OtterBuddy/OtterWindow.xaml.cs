@@ -6,6 +6,8 @@ using System.Windows.Threading;
 
 namespace OtterBuddy;
 
+public enum Toy { Die, Coin }
+
 /// <summary>Der Otter selbst: Bild, Animation, Ziehen und Klicken.</summary>
 public partial class OtterWindow : Window
 {
@@ -25,6 +27,19 @@ public partial class OtterWindow : Window
     public bool Asleep { get; private set; }
 
     public event Action? Clicked;
+    /// <summary>Würfel (1–20) oder Münze (1 = Kopf, 2 = Zahl) ist gefallen.</summary>
+    public event Action<Toy, int>? Played;
+
+    // Vorder- und Hinterpfoten im Otter-Bild (456 x 598), links und rechts vom Betrachter aus
+    static readonly Rect[] LeftPaws = [new(116, 372, 86, 74), new(64, 506, 102, 90)];
+    static readonly Rect[] RightPaws = [new(224, 372, 90, 74), new(250, 506, 102, 90)];
+    const double RollTime = 1.1, ToyTime = 5;
+    double _toyStart = -100;
+    Toy _toy;
+    int _result;
+    bool _toyDone = true;
+    Point _toyFrom;
+
     public event Action? MenuRequested;
     public event Action? Dropped;
 
@@ -53,13 +68,16 @@ public partial class OtterWindow : Window
             DragMove();
             Dropped?.Invoke();
         };
-        Box.MouseLeftButtonUp += (_, _) =>
+        Box.MouseLeftButtonUp += (_, e) =>
         {
             Box.ReleaseMouseCapture();
             if (!_pressed) return;
             _pressed = false;
             Touch();
-            Clicked?.Invoke();
+            var p = e.GetPosition(Stage);
+            if (LeftPaws.Any(r => r.Contains(p))) Play(Toy.Die, p);
+            else if (RightPaws.Any(r => r.Contains(p))) Play(Toy.Coin, p);
+            else Clicked?.Invoke();
         };
         Box.MouseRightButtonUp += (_, _) => { Touch(); MenuRequested?.Invoke(); };
     }
@@ -78,6 +96,52 @@ public partial class OtterWindow : Window
         BadgeIcon.Text = icon ?? "";
         BadgeText.Text = text ?? "";
         BadgeText.Visibility = string.IsNullOrEmpty(text) ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    public void Play(Toy toy, Point from)
+    {
+        if (!_toyDone) return;
+        _toy = toy;
+        _result = System.Security.Cryptography.RandomNumberGenerator.GetInt32(1, toy == Toy.Die ? 21 : 3);
+        _toyFrom = from;
+        _toyStart = _t;
+        _toyDone = false;
+        Show(Die, toy == Toy.Die);
+        Show(Coin, toy == Toy.Coin);
+    }
+
+    void StepToy()
+    {
+        var t = _t - _toyStart;
+        Show(ToyBox, t < ToyTime);
+        if (t >= ToyTime) return;
+        var p = Math.Min(1, t / RollTime);
+        var ease = 1 - Math.Pow(1 - p, 2);
+        Canvas.SetLeft(ToyBox, _toyFrom.X + (216 - _toyFrom.X) * ease - 100);
+        Canvas.SetTop(ToyBox, _toyFrom.Y + (468 - _toyFrom.Y) * ease - Math.Sin(p * Math.PI) * 330 - 100);
+        var size = .45 + .4 * ease;
+        var side = _result;
+        if (_toy == Toy.Die)
+        {
+            ToyTurn.Angle = (1 - ease) * -900;
+            if (p < .85) side = _rnd.Next(1, 21);
+            DieNumber.Text = side.ToString();
+            ToyScale.ScaleX = ToyScale.ScaleY = size;
+        }
+        else
+        {
+            var spin = (1 - ease) * Math.PI * 9;        // endet flach mit dem Ergebnis nach oben
+            ToyTurn.Angle = 0;
+            ToyScale.ScaleX = size;
+            ToyScale.ScaleY = size * Math.Max(.06, Math.Abs(Math.Cos(spin)));
+            if (Math.Cos(spin) < 0) side = 3 - side;
+            Show(CoinHead, side == 1);
+            Show(CoinTail, side == 2);
+        }
+        ToyBox.Opacity = Math.Clamp((ToyTime - t) * 2, 0, 1);
+        if (p < 1 || _toyDone) return;
+        _toyDone = true;
+        Played?.Invoke(_toy, _result);
     }
 
     /// <summary>Ein Bild der Animation. Öffentlich, damit sich Zustände auch ohne Warten rendern lassen.</summary>
@@ -127,6 +191,7 @@ public partial class OtterWindow : Window
         var wobble = Urgent && !happy && _t % 3 < .9 ? Math.Sin(_t * 22) * 3.2 : 0;
         Tilt.Angle += (wobble - Tilt.Angle) * .5;
 
+        StepToy();
         StepParticles(happy);
     }
 

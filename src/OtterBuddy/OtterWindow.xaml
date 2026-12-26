@@ -20,6 +20,26 @@
         <Image x:Name="LidsClosed" Source="Assets/lids_closed.png" Stretch="Fill" Visibility="Collapsed"/>
         <Image x:Name="LidsHappy" Source="Assets/lids_happy.png" Stretch="Fill" Visibility="Collapsed"/>
         <Image x:Name="MouthClosed" Source="Assets/mouth_closed.png" Stretch="Fill" Visibility="Collapsed"/>
+        <Canvas IsHitTestVisible="False">
+          <Grid x:Name="ToyBox" Width="200" Height="200" Visibility="Collapsed" RenderTransformOrigin="0.5,0.5">
+            <Grid.RenderTransform><TransformGroup><ScaleTransform x:Name="ToyScale"/><RotateTransform x:Name="ToyTurn"/></TransformGroup></Grid.RenderTransform>
+            <Grid x:Name="Die">
+              <Polygon Points="100,4 183,52 183,148 100,196 17,148 17,52" Fill="#6B4FC9" Stroke="#2B1B66" StrokeThickness="8" StrokeLineJoin="Round"/>
+              <Polygon Points="100,4 183,52 158,136 100,36" Fill="#8068DA"/>
+              <Polygon Points="100,4 17,52 42,136 100,36" Fill="#927CE6"/>
+              <Polygon Points="17,148 42,136 158,136 183,148 100,196" Fill="#523AA8"/>
+              <Path Data="M100,4 L100,36 M183,52 L100,36 M17,52 L100,36 M183,52 L158,136 L183,148 M17,52 L42,136 L17,148 M100,196 L158,136 M100,196 L42,136" Stroke="#2B1B66" StrokeThickness="4"/>
+              <Polygon Points="100,36 158,136 42,136" Fill="#7A60D8" Stroke="#2B1B66" StrokeThickness="5" StrokeLineJoin="Round"/>
+              <TextBlock x:Name="DieNumber" FontSize="52" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,4,0,0"/>
+            </Grid>
+            <Grid x:Name="Coin">
+              <Ellipse Fill="#F2B632" Stroke="#7A4B08" StrokeThickness="8"/>
+              <Ellipse Margin="22" Fill="#FFD466" Stroke="#C98A17" StrokeThickness="4"/>
+              <Image x:Name="CoinHead" Source="Assets/head.png" Margin="38"/>
+              <TextBlock x:Name="CoinTail" Text="1" FontSize="104" FontWeight="Black" Foreground="#7A4B08" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-10,0,0"/>
+            </Grid>
+          </Grid>
+        </Canvas>
         <Canvas x:Name="Particles" IsHitTestVisible="False"/>
       </Grid>
     </Viewbox>

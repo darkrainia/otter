@@ -23,6 +23,57 @@ static class Native
     [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] static extern IntPtr GetWindowLongPtr(IntPtr h, int i);
     [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] static extern IntPtr SetWindowLongPtr(IntPtr h, int i, IntPtr v);
 
+    [StructLayout(LayoutKind.Sequential)] struct CURSORINFO { public int Size, Flags; public IntPtr Handle; public POINT Pos; }
+    [DllImport("user32.dll")] static extern bool GetCursorInfo(ref CURSORINFO ci);
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+    [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr h, uint flags);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, System.Text.StringBuilder s, int max);
+    [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int hh, uint flags);
+
+    /// <summary>Hat ein Programm die Maus versteckt? Das machen Spiele, solange man die Kamera steuert.</summary>
+    public static bool CursorHidden()
+    {
+        var ci = new CURSORINFO { Size = Marshal.SizeOf<CURSORINFO>() };
+        return GetCursorInfo(ref ci) && ci.Flags == 0;
+    }
+
+    /// <summary>Füllt das aktive Fenster rahmenlos genau den Bildschirm, auf dem w steht (Vollbild oder randlos)?</summary>
+    public static bool FullscreenAppOver(Window w)
+    {
+        const int style = -16;
+        const long caption = 0xC00000;
+        var h = GetForegroundWindow();
+        if (h == IntPtr.Zero || (GetWindowLongPtr(h, style).ToInt64() & caption) == caption) return false;
+        var name = new System.Text.StringBuilder(64);
+        GetClassName(h, name, 64);
+        if (name.ToString() is "Progman" or "WorkerW" or "Shell_TrayWnd" or "XamlExplorerHostIslandWindow" or "ForegroundStaging") return false;
+        var monitor = MonitorFromWindow(new WindowInteropHelper(w).Handle, 2);
+        if (MonitorFromWindow(h, 2) != monitor) return false;
+        var mi = new MONITORINFO { Size = Marshal.SizeOf<MONITORINFO>() };
+        if (!GetMonitorInfo(monitor, ref mi) || !GetWindowRect(h, out var r)) return false;
+        return r.L <= mi.Monitor.L && r.T <= mi.Monitor.T && r.R >= mi.Monitor.R && r.B >= mi.Monitor.B;
+    }
+
+    /// <summary>Durchlässig: Klicks und Mauszeiger gehören dann dem Fenster darunter.</summary>
+    public static void SetClickThrough(Window w, bool on)
+    {
+        const int exStyle = -20;
+        const long transparent = 0x20;
+        var h = new WindowInteropHelper(w).Handle;
+        if (h == IntPtr.Zero) return;
+        var s = GetWindowLongPtr(h, exStyle).ToInt64();
+        var n = on ? s | transparent : s & ~transparent;
+        if (n != s) SetWindowLongPtr(h, exStyle, new IntPtr(n));
+    }
+
+    /// <summary>Wieder ganz nach vorne holen, ohne den Fokus zu nehmen.</summary>
+    public static void BringToFront(Window w)
+    {
+        var h = new WindowInteropHelper(w).Handle;
+        if (h != IntPtr.Zero && w.IsVisible) SetWindowPos(h, new IntPtr(-1), 0, 0, 0, 0, 0x1 | 0x2 | 0x10);
+    }
+
     static Matrix ToDip(Visual v) =>
         PresentationSource.FromVisual(v)?.CompositionTarget?.TransformFromDevice ?? Matrix.Identity;
 

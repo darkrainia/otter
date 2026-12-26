@@ -1,0 +1,60 @@
+# Bedient die gebaute App mit echter Maus und Tastatur und fotografiert den Bildschirm.
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.Drawing, System.Windows.Forms, UIAutomationClient, UIAutomationTypes
+Add-Type @'
+using System;using System.Runtime.InteropServices;
+public class M{
+ [StructLayout(LayoutKind.Sequential)]public struct P{public int X,Y;}
+ [DllImport("user32.dll")]public static extern bool SetCursorPos(int x,int y);
+ [DllImport("user32.dll")]public static extern void mouse_event(uint f,int x,int y,uint d,IntPtr e);
+ [DllImport("user32.dll")]public static extern IntPtr WindowFromPoint(P p);
+ [DllImport("user32.dll")]public static extern uint GetWindowThreadProcessId(IntPtr h,out uint pid);
+ public static uint PidAt(int x,int y){uint p;GetWindowThreadProcessId(WindowFromPoint(new P{X=x,Y=y}),out p);return p;}
+}
+'@
+function Check($what, $ok) { "PRUEF $what : $ok"; if (-not $ok) { $script:bad = $true } }
+function Cap($n) { $b = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $i = New-Object Drawing.Bitmap $b.Width, $b.Height; [Drawing.Graphics]::FromImage($i).CopyFromScreen(0, 0, 0, 0, $i.Size); $i.Save("$pwd\shots\$n.png") }
+function Click($x, $y, $down = 2, $up = 4) { [M]::SetCursorPos($x, $y) | Out-Null; Start-Sleep -m 300; [M]::mouse_event($down, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -m 80; [M]::mouse_event($up, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -m 900 }
+$A = [Windows.Automation.AutomationElement]
+function Find($name) {
+  $c = New-Object Windows.Automation.AndCondition (New-Object Windows.Automation.PropertyCondition $A::NameProperty, $name), (New-Object Windows.Automation.PropertyCondition $A::ProcessIdProperty, $p.Id)
+  $A::RootElement.FindFirst('Descendants', $c)
+}
+function Middle($name) { $r = (Find $name).Current.BoundingRectangle; [int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2) }
+function Data { Get-Content "$d\daten.json" -Raw | ConvertFrom-Json }
+
+$d = "$env:RUNNER_TEMP\live"
+$p = Start-Process publish/OtterBuddy.exe -ArgumentList '--data', $d -PassThru
+Start-Sleep 6
+$s = (Data).Settings
+# Figur beginnt bei +16/+34, Massstab 150/456
+function Px($x, $y) { [int]($s.X + 16 + $x * 150 / 456), [int]($s.Y + 34 + $y * 150 / 456) }
+$belly = Px 215 300
+Check 'Otter ist anklickbar' ([M]::PidAt($belly[0], $belly[1]) -eq $p.Id)
+Click @belly; Click @belly      # Begrüssung -> Tag -> zu
+$c = Px 170 415; Click @c; Start-Sleep 1; Cap 'live-wuerfel'
+Start-Sleep 6; $c = Px 262 415; Click @c; Start-Sleep 1; Cap 'live-muenze'; Start-Sleep 6
+
+Click $belly[0] $belly[1] 8 16
+$c = Middle 'Kalender'; Click @c
+$tomorrow = (Get-Date).AddDays(1).ToString('d. MMMM yyyy', [Globalization.CultureInfo]'de-DE')
+$c = Middle $tomorrow; [M]::SetCursorPos($c[0], $c[1]) | Out-Null; Start-Sleep -m 300
+foreach ($k in 1..2) { [M]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); [M]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -m 90 }
+Start-Sleep 1; Cap 'live-termin'
+[Windows.Forms.SendKeys]::SendWait('Friseur{ENTER}'); Start-Sleep 1; Cap 'live-kalender'
+$a = @((Data).Appointments)
+Check 'Termin per Doppelklick angelegt' ($a.Count -eq 1 -and $a[0].Title -eq 'Friseur' -and ([datetime]$a[0].Start).Date -eq (Get-Date).Date.AddDays(1) -and $a[0].LeadMinutes -eq 60)
+
+# Ein "Spiel": randloses Fenster über den ganzen Bildschirm
+$game = Start-Process pwsh -PassThru -ArgumentList '-NoProfile', '-Command', "Add-Type -AssemblyName System.Windows.Forms; `$f=New-Object Windows.Forms.Form; `$f.FormBorderStyle='None'; `$f.Bounds=[Windows.Forms.Screen]::PrimaryScreen.Bounds; `$f.StartPosition='Manual'; `$f.BackColor='DarkGreen'; `$f.Add_Shown({`$f.Activate()}); [Windows.Forms.Application]::Run(`$f)"
+Start-Sleep 5; Click 30 30; Start-Sleep 3
+[M]::SetCursorPos($belly[0], $belly[1]) | Out-Null; Start-Sleep 1; Cap 'live-spiel'
+Check 'Im Spiel geht die Maus durch den Otter' ([M]::PidAt($belly[0], $belly[1]) -ne $p.Id)
+$b = New-Object Drawing.Bitmap 1, 1; [Drawing.Graphics]::FromImage($b).CopyFromScreen($belly[0], $belly[1] - 10, 0, 0, $b.Size)
+Check 'Im Spiel bleibt der Otter sichtbar' ($b.GetPixel(0, 0).R -gt 90)
+$game.Kill(); Start-Sleep 2
+Check 'Danach wieder anklickbar' ([M]::PidAt($belly[0], $belly[1]) -eq $p.Id)
+Check 'Keine Fehler protokolliert' (-not (Test-Path "$d\fehler.log"))
+if (Test-Path "$d\fehler.log") { Get-Content "$d\fehler.log" }
+$p.Kill()
+if ($bad) { exit 1 }

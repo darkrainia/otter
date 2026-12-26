@@ -4,12 +4,19 @@ Ein kleiner Otter, der auf dem Windows-Bildschirm wohnt und an Dinge erinnert.
 
 - **Linksklick:** dein Tag auf einen Blick
 - **Rechtsklick:** Menü mit Kalender, Erinnerungen, Todos, Pomodoro, Statistik, Verlauf und Einstellungen
+- **Linke Pfote:** würfelt einen W20, **rechte Pfote:** wirft eine Münze (links und rechts im Bild)
 - **Ziehen:** verschiebt den Otter, die Position merkt er sich
 
 ## Installieren
 
 `OtterBuddy-win-Setup.exe` aus dem neuesten [Release](https://github.com/darkrainia/otter/releases/latest) starten.
 Der Installer ist nicht signiert, deshalb fragt Windows beim ersten Mal nach: „Weitere Informationen“, dann „Trotzdem ausführen“.
+
+## Im Spiel
+
+Ist ein Spiel im Vordergrund, das den ganzen Bildschirm füllt, bleibt der Otter sichtbar, lässt aber Maus und Klicks durch.
+Zum Anklicken kurz mit Alt+Tab aus dem Spiel wechseln. Bei exklusivem Vollbild zeichnet Windows nichts über das Spiel,
+dort hilft die Einstellung „Randloses Fenster“.
 
 ## Schnelleingabe
 
