@@ -57,7 +57,7 @@ sealed class PhoneModule(App app) : Module(app)
     {
         Add(Ui.Text("Der Abgleich läuft über dein eigenes, kostenloses Firebase-Projekt. Alles wird vorher auf deinem Gerät verschlüsselt."));
         Add(Ui.Section("Schritt 1: Projekt anlegen"));
-        Add(Ui.Text("Projekt erstellen, dann „Firestore Database“ öffnen und eine Datenbank anlegen (Frankfurt, Produktionsmodus).", 12.5, "Text2"));
+        Add(Ui.Text("Projekt erstellen, dann „Firestore Database“ öffnen und eine Datenbank anlegen (Berlin oder Frankfurt, Produktionsmodus, ID „(default)“).", 12.5, "Text2"));
         var open = Ui.Btn("Firebase öffnen", () => Browse("https://console.firebase.google.com"));
         open.HorizontalAlignment = HorizontalAlignment.Left;
         Add(open, 8);
@@ -114,7 +114,7 @@ sealed class PhoneModule(App app) : Module(app)
         _status = Ui.Text("", 12, "Text2");
         Add(Ui.Card(Ui.Bar(Ui.Glyph(Glyphs.Check, 14, "Ok"), Ui.Col(Ui.Text("Verbunden", 13, "Text", true), _status), Ui.Btn("Jetzt abgleichen", () => App.SyncSoon(0)))));
         Add(Ui.Section("Handy hinzufügen"));
-        Add(Ui.Text("Otter-App auf dem Handy installieren (.apk aus dem neuesten Release), dort „Mit dem PC verbinden“ antippen und diesen Code scannen.", 12.5, "Text2"));
+        Add(Ui.Text("Otter-App auf dem Handy installieren (.apk aus dem neuesten Release), dort „Mit PC verbinden“ antippen und diesen Code scannen.", 12.5, "Text2"));
         var get = Ui.Btn("Download-Seite öffnen", () => Browse(Download));
         get.Margin = new Thickness(0, 0, 8, 0);
         var row = Ui.Row(get, Ui.Btn(_reveal ? "Code verbergen" : "Code anzeigen", () => { _reveal = !_reveal; Refresh(); }, !_reveal));
