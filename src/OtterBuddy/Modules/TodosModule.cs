@@ -12,7 +12,7 @@ sealed class TodosModule(App app) : Module(app)
     public override string Id => "todos";
     public override string Title => "Todos";
     public override string Sub => "Abhaken macht den Otter glücklich.";
-    public override string Glyph => Icon.Check;
+    public override string Glyph => Glyphs.Check;
     public override string? Badge => Store.Data.Todos.Count(t => !t.Done) is > 0 and var n ? n.ToString() : null;
 
     public override FrameworkElement Open()
@@ -55,6 +55,6 @@ sealed class TodosModule(App app) : Module(app)
             if (on) app.Otter.Celebrate();
             app.Store.SetTodo(t, on);
         });
-        return Ui.Card(Ui.Bar(tick, text, Ui.IconBtn(Icon.Delete, "Löschen", () => app.Store.RemoveTodo(t))));
+        return Ui.Card(Ui.Bar(tick, text, Ui.IconBtn(Glyphs.Delete, "Löschen", () => app.Store.RemoveTodo(t))));
     }
 }

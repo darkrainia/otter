@@ -7,7 +7,7 @@ using System.Windows.Media;
 namespace OtterBuddy;
 
 /// <summary>Zeichen aus der Windows-Symbolschrift.</summary>
-static class Icon
+static class Glyphs
 {
     public const string Day = "\uE8BF", Bell = "\uEA8F", Check = "\uE73A", Timer = "\uE916", Chart = "\uE9D2", History = "\uE81C",
         Gear = "\uE713", Close = "\uE711", Sound = "\uE767", Mute = "\uE74F", Moon = "\uE708", Add = "\uE710", Delete = "\uE74D",
@@ -186,6 +186,6 @@ static class Ui
             label.Text = value.ToString();
             set(value);
         }
-        return Row(IconBtn(Icon.Minus, $"{name} verringern", () => Move(-step)), label, IconBtn(Icon.Add, $"{name} erhöhen", () => Move(step)));
+        return Row(IconBtn(Glyphs.Minus, $"{name} verringern", () => Move(-step)), label, IconBtn(Glyphs.Add, $"{name} erhöhen", () => Move(step)));
     }
 }

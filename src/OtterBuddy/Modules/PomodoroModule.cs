@@ -16,7 +16,7 @@ sealed class PomodoroModule(App app) : Module(app)
     public override string Id => "pomodoro";
     public override string Title => "Pomodoro";
     public override string Sub => "Konzentriert arbeiten, dann Pause machen.";
-    public override string Glyph => Icon.Timer;
+    public override string Glyph => Glyphs.Timer;
     public override string? Badge => App.Pomodoro.Phase == Phase.Idle ? null : App.Pomodoro.Running ? "läuft" : "hält";
 
     public override FrameworkElement Open()
@@ -69,12 +69,12 @@ sealed class PomodoroModule(App app) : Module(app)
             b.Margin = new Thickness(4, 0, 4, 0);
             _buttons.Children.Add(b);
         }
-        if (p.Phase == Phase.Idle) Add("Block starten", Icon.Play, p.StartWork, true);
+        if (p.Phase == Phase.Idle) Add("Block starten", Glyphs.Play, p.StartWork, true);
         else
         {
-            if (p.Paused) Add("Weiter", Icon.Play, p.TogglePause, true); else Add("Anhalten", Icon.Pause, p.TogglePause);
-            Add("Überspringen", Icon.Skip, p.Skip);
-            Add("Beenden", Icon.Stop, p.Stop);
+            if (p.Paused) Add("Weiter", Glyphs.Play, p.TogglePause, true); else Add("Anhalten", Glyphs.Pause, p.TogglePause);
+            Add("Überspringen", Glyphs.Skip, p.Skip);
+            Add("Beenden", Glyphs.Stop, p.Stop);
         }
         Tick();
     }

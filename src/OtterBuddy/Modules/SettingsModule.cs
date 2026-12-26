@@ -13,7 +13,7 @@ sealed class SettingsModule(App app) : Module(app)
     public override string Id => "einstellungen";
     public override string Title => "Einstellungen";
     public override string Sub => "Alles bleibt lokal auf deinem PC.";
-    public override string Glyph => Icon.Gear;
+    public override string Glyph => Glyphs.Gear;
 
     public override FrameworkElement Open()
     {

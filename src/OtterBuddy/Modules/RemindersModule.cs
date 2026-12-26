@@ -20,7 +20,7 @@ sealed class RemindersModule(App app) : Module(app)
     public override string Id => "erinnerungen";
     public override string Title => "Erinnerungen";
     public override string Sub => "Der Otter meldet sich zur eingestellten Zeit.";
-    public override string Glyph => Icon.Bell;
+    public override string Glyph => Glyphs.Bell;
     public override string? Badge => Store.Data.Reminders.Count is > 0 and var n ? n.ToString() : null;
 
     public static string Suffix(Repeat r) => r switch
@@ -122,8 +122,8 @@ sealed class RemindersModule(App app) : Module(app)
         var info = Ui.Col(Ui.Text(r.Text, 13, "Text", true), Ui.Text(when, 12, overdue ? "Warn" : "Text2"));
         var buttons = new StackPanel { Orientation = Orientation.Horizontal };
         if (overdue) buttons.Children.Add(Ui.Btn("Erledigt", () => { app.Otter.Celebrate(); app.Store.CompleteReminder(r); }, true));
-        if (edit is not null) buttons.Children.Add(Ui.IconBtn(Icon.Edit, "Bearbeiten", edit));
-        buttons.Children.Add(Ui.IconBtn(Icon.Delete, "Löschen", () => app.Store.RemoveReminder(r)));
-        return Ui.Card(Ui.Bar(Ui.Glyph(r.Repeat == Repeat.None ? Icon.Bell : Icon.Repeat, 14, overdue ? "Warn" : "Text2"), info, buttons));
+        if (edit is not null) buttons.Children.Add(Ui.IconBtn(Glyphs.Edit, "Bearbeiten", edit));
+        buttons.Children.Add(Ui.IconBtn(Glyphs.Delete, "Löschen", () => app.Store.RemoveReminder(r)));
+        return Ui.Card(Ui.Bar(Ui.Glyph(r.Repeat == Repeat.None ? Glyphs.Bell : Glyphs.Repeat, 14, overdue ? "Warn" : "Text2"), info, buttons));
     }
 }

@@ -10,7 +10,7 @@ sealed class StatsModule(App app) : Module(app)
     public override string Id => "statistik";
     public override string Title => "Statistik";
     public override string Sub => "Deine geschafften Pomodoro-Blöcke.";
-    public override string Glyph => Icon.Chart;
+    public override string Glyph => Glyphs.Chart;
 
     public override FrameworkElement Open() => _root = new StackPanel();
 

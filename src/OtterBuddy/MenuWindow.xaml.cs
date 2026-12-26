@@ -24,15 +24,15 @@ public partial class MenuWindow : Window
                     new StatsModule(app), new HistoryModule(app), new SettingsModule(app)];
         foreach (var m in _modules) AddItem(m);
 
-        _dnd = Ui.IconBtn(Icon.Moon, "", () => app.SetDoNotDisturb(!app.DoNotDisturb));
-        _sound = Ui.IconBtn(Icon.Sound, "", () =>
+        _dnd = Ui.IconBtn(Glyphs.Moon, "", () => app.SetDoNotDisturb(!app.DoNotDisturb));
+        _sound = Ui.IconBtn(Glyphs.Sound, "", () =>
         {
             app.Store.Settings.Sound = !app.Store.Settings.Sound;
             app.Store.Save();
             app.Chime();
         });
         foreach (var b in new[] { _dnd, _sound }) { b.Margin = new Thickness(0, 0, 6, 0); Actions.Children.Add(b); }
-        Actions.Children.Add(Ui.IconBtn(Icon.Close, "Schließen (Esc)", Close));
+        Actions.Children.Add(Ui.IconBtn(Glyphs.Close, "Schließen (Esc)", Close));
 
         QuitBtn.Click += (_, _) => app.Quit();
         Header.MouseLeftButtonDown += (_, _) => DragMove();
@@ -82,9 +82,9 @@ public partial class MenuWindow : Window
             badge.Text = m.Badge ?? "";
             pill.Visibility = m.Badge is null ? Visibility.Collapsed : Visibility.Visible;
         }
-        Mark(_dnd, _app.DoNotDisturb, Icon.Moon, _app.DoNotDisturb ? "Nicht stören ist an" : "Nicht stören: Erinnerungen und Pomodoro anhalten");
+        Mark(_dnd, _app.DoNotDisturb, Glyphs.Moon, _app.DoNotDisturb ? "Nicht stören ist an" : "Nicht stören: Erinnerungen und Pomodoro anhalten");
         var s = _app.Store.Settings.Sound;
-        Mark(_sound, false, s ? Icon.Sound : Icon.Mute, s ? "Ton ausschalten" : "Ton einschalten");
+        Mark(_sound, false, s ? Glyphs.Sound : Glyphs.Mute, s ? "Ton ausschalten" : "Ton einschalten");
         Mood.Text = _app.DoNotDisturb ? "ist mucksmäuschenstill" : _app.Pomodoro.Phase switch
         {
             Phase.Work => "arbeitet mit dir",

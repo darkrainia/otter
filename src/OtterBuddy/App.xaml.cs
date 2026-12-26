@@ -262,9 +262,9 @@ public partial class App : Application
     void RefreshBadge()
     {
         var time = Pomodoro.Phase == Phase.Idle ? null : Ui.Clock(Pomodoro.Left);
-        if (DoNotDisturb) Otter.SetBadge(Icon.Moon, time);
+        if (DoNotDisturb) Otter.SetBadge(Glyphs.Moon, time);
         else if (time is null) Otter.SetBadge(null, null);
-        else Otter.SetBadge(Pomodoro.Paused ? Icon.Pause : Pomodoro.Phase == Phase.Work ? Icon.Timer : Icon.Coffee, time);
+        else Otter.SetBadge(Pomodoro.Paused ? Glyphs.Pause : Pomodoro.Phase == Phase.Work ? Glyphs.Timer : Glyphs.Coffee, time);
     }
 
     // ---- Menü

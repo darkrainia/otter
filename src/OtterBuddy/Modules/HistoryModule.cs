@@ -10,7 +10,7 @@ sealed class HistoryModule(App app) : Module(app)
     public override string Id => "verlauf";
     public override string Title => "Verlauf";
     public override string Sub => "Was du zuletzt erledigt hast.";
-    public override string Glyph => Icon.History;
+    public override string Glyph => Glyphs.History;
 
     public override FrameworkElement Open() => _root = new StackPanel();
 
@@ -25,7 +25,7 @@ sealed class HistoryModule(App app) : Module(app)
             _root.Children.Add(head);
             foreach (var e in day)
             {
-                var icon = e.Kind switch { "todo" => Icon.Check, "pomodoro" => Icon.Timer, _ => Icon.Bell };
+                var icon = e.Kind switch { "todo" => Glyphs.Check, "pomodoro" => Glyphs.Timer, _ => Glyphs.Bell };
                 var row = Ui.Bar(Ui.Glyph(icon), Ui.Text(e.Text), Ui.Text(e.At.ToString("HH:mm"), 12, "Text2"));
                 row.Margin = new Thickness(4, 0, 6, 9);
                 _root.Children.Add(row);

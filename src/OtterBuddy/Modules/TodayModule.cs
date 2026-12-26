@@ -14,7 +14,7 @@ sealed class TodayModule(App app) : Module(app)
     public override string Id => "heute";
     public override string Title => "Heute";
     public override string Sub => DateTime.Now.ToString("dddd, d. MMMM", Ui.De);
-    public override string Glyph => Icon.Day;
+    public override string Glyph => Glyphs.Day;
 
     public override FrameworkElement Open()
     {
