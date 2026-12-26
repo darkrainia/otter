@@ -41,7 +41,7 @@ sealed class TodayModule(App app) : Module(app)
     }
 
     static string Describe(Appointment a) =>
-        $"Kalender „{a.Title}“: {Ui.Date(a.Start)}, {Ui.Day(a.Start)}, {CalendarModule.Span(new Occurrence(a, a.Start))}{(a.Series == Series.Weekly ? ", wöchentlich" : "")}";
+        $"Kalender „{a.Title}“: {a.Start.ToString(a.Start.Year == DateTime.Now.Year ? "dddd, d. MMMM" : "dddd, d. MMMM yyyy", Ui.De)}, {CalendarModule.Span(new Occurrence(a, a.Start))}{(a.Series == Series.Weekly ? ", wöchentlich" : "")}";
 
     void Add()
     {
