@@ -65,6 +65,7 @@ public partial class MenuWindow : Window
 
     internal void Open(string id) => _items[_modules.First(m => m.Id == id)].Button.IsChecked = true;
 
+    internal void ShowPairingCode() => _modules.OfType<PhoneModule>().First().Reveal();
     internal void EditFirstAppointment() => _modules.OfType<CalendarModule>().First().EditFirst();
 
     void Select(Module m)

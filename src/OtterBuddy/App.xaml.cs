@@ -46,7 +46,7 @@ public partial class App : Application
         _folder = dataFolder ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "OtterBuddy");
         Store = new Store(Path.Combine(_folder, "daten.json"));
         Pomodoro = new Pomodoro(Store);
-        Sync = new SyncEngine(Store, Path.Combine(_folder, "sync.json"), p => new Firestore(p.Project, p.Vault, Http, SyncHost));
+        Sync = new SyncEngine(Store, Path.Combine(_folder, "sync.json"), p => _shots is null ? new Firestore(p.Project, p.Vault, Http, SyncHost) : new Shots.NoCloud());
         DispatcherUnhandledException += (_, e) =>
         {
             try

@@ -73,7 +73,12 @@ jobs:
           vpk upload github --repoUrl "https://github.com/$env:GITHUB_REPOSITORY" --token $env:GH_TOKEN --outputDir releases --publish --tag $tag --releaseName "Otter Buddy $env:VERSION" --targetCommitish $env:GITHUB_SHA
           exit $LASTEXITCODE
 
+      - name: TEMP Bilder
+        if: always()
+        run: foreach($n in 'menue-handy','menue-handy-regeln','menue-handy-code'){ "B64START $n.png"; [Convert]::ToBase64String([IO.File]::ReadAllBytes("$pwd\shots\$n.png")) -split '(.{4000})' | Where-Object {$_} | ForEach-Object {"B64 $_"} }
+
   android:
+    if: false
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -124,6 +129,53 @@ jobs:
         with:
           name: shots-handy
           path: shots
-      - name: TEMP Bilder
-        if: always()
-        run: sudo apt-get install -y -qq imagemagick >/dev/null; for f in shots/handy-*.png; do convert "$f" -resize 400x "${f%.png}.jpg" || continue; echo "B64START $(basename ${f%.png}.jpg)"; base64 -w 4000 "${f%.png}.jpg" | sed 's/^/B64 /'; done
+
+  apk:
+    if: false
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PROJ: src/OtterBuddy.Mobile/OtterBuddy.Mobile.csproj
+      KEY: mobile-signing/otter.p12
+      GH_TOKEN: ${{ github.token }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Vorprüfung
+        id: pre
+        run: |
+          v=$(grep -oP '(?<=<Version>)[0-9.]+' src/OtterBuddy/OtterBuddy.csproj); echo "VERSION=$v" >> $GITHUB_ENV
+          if [ -z "$ANDROID_KEY_PASSWORD" ]; then echo "::warning::Das Secret ANDROID_KEY_PASSWORD fehlt noch, deshalb gibt es keine Handy-App im Release."; exit 0; fi
+          if [ ${#ANDROID_KEY_PASSWORD} -lt 20 ]; then echo "::error::ANDROID_KEY_PASSWORD braucht mindestens 20 Zeichen."; exit 1; fi
+          if gh release view "v$v" --json assets --jq '.assets[].name' | grep -q '\.apk$'; then echo "Die Handy-App liegt schon im Release."; exit 0; fi
+          echo "go=1" >> $GITHUB_OUTPUT
+      # Der Schlüssel entsteht einmalig hier und liegt nur verschlüsselt im Repo. Ohne das Secret ist er wertlos.
+      - name: Signaturschlüssel
+        if: steps.pre.outputs.go
+        run: |
+          if [ ! -f "$KEY" ]; then
+            mkdir -p "$(dirname $KEY)"
+            keytool -genkeypair -storetype PKCS12 -keystore "$KEY" -alias otter -keyalg RSA -keysize 4096 -validity 20000 -dname "CN=Otter Buddy" -storepass:env ANDROID_KEY_PASSWORD
+            git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add "$KEY"; git commit -m "Signaturschlüssel der Handy-App (verschlüsselt)"; git pull --rebase; git push
+          fi
+      - uses: actions/setup-dotnet@v4
+        if: steps.pre.outputs.go
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-java@v5
+        if: steps.pre.outputs.go
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Bauen, signieren, ins Release legen
+        if: steps.pre.outputs.go
+        run: |
+          dotnet workload install android
+          dotnet publish $PROJ -c Release -o out-apk -p:AndroidKeyStore=true -p:AndroidSigningKeyStore="$PWD/$KEY" -p:AndroidSigningKeyAlias=otter -p:AndroidSigningKeyPass=env:ANDROID_KEY_PASSWORD -p:AndroidSigningStorePass=env:ANDROID_KEY_PASSWORD
+          mv out-apk/*-Signed.apk OtterBuddy-Handy.apk
+          tools=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          $tools/apksigner verify --print-certs OtterBuddy-Handy.apk | head -3
+          $tools/aapt dump badging OtterBuddy-Handy.apk | head -1
+          gh release upload "v$VERSION" OtterBuddy-Handy.apk

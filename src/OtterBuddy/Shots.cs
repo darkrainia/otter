@@ -61,10 +61,20 @@ static class Shots
         }
         app.Sync.Pair(Core.Sync.Pairing.Create("otter-buddy-1a2b3"));
         menu.Open("handy"); await Snap(menu, "menue-handy-regeln");
+        await app.Sync.Sync();
+        menu.ShowPairingCode(); await Snap(menu, "menue-handy-code");
+        Console.WriteLine("PAIRCODE " + app.Sync.Pairing!.Code);
         menu.Open("kalender");
         menu.EditFirstAppointment();
         await Snap(menu, "menue-termin");
         Environment.Exit(0);
+    }
+
+    /// <summary>Ersatz für Firebase, damit sich die verbundene Ansicht zeigen lässt.</summary>
+    internal sealed class NoCloud : Core.Sync.IRemote
+    {
+        public Task<(List<Core.Sync.RemoteDoc> Docs, string? Cursor)> Pull(string? cursor, CancellationToken ct) => Task.FromResult((new List<Core.Sync.RemoteDoc>(), cursor));
+        public Task<bool> Push(IReadOnlyList<Core.Sync.RemoteDoc> docs, CancellationToken ct) => Task.FromResult(true);
     }
 
     static void Save(Window w, string file)

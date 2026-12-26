@@ -143,6 +143,8 @@ sealed class PhoneModule(App app) : Module(app)
         }
     }
 
+    internal void Reveal() { _reveal = true; Refresh(); }
+
     static FrameworkElement Qr(string text)
     {
         using var gen = new QRCodeGenerator();
