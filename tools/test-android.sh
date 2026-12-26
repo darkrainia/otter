@@ -6,10 +6,10 @@ peer() { dotnet run --no-build --project tests/OtterBuddy.Tests -- --peer http:/
 check() { if [ "$2" = 0 ]; then echo "PRUEF $1 : True"; else echo "PRUEF $1 : False"; bad=1; fi; }
 shot() { adb exec-out screencap -p > "shots/handy-$1.png"; }
 dump() { for i in 1 2 3; do adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 && adb exec-out cat /sdcard/ui.xml > /tmp/ui.xml && return; sleep 1; done; }
-where() { dump; python3 - "$1" <<'PY'
+where() { dump; python3 - "$1" 2>/dev/null <<'PY'
 import re,sys,xml.etree.ElementTree as E
 for n in E.parse('/tmp/ui.xml').iter('node'):
-    t=[n.get('text',''),n.get('content-desc',''),n.get('hint','')]
+    t=[n.get('text',''),n.get('content-desc',''),n.get('hint',''),'#feld' if n.get('class')=='android.widget.EditText' else '']
     if any(sys.argv[1]==x or (sys.argv[1].endswith('*') and x.startswith(sys.argv[1][:-1])) for x in t):
         a,b,c,d=map(int,re.findall(r'\d+',n.get('bounds')))
         if c>a and d>b: print((a+c)//2,(b+d)//2); sys.exit()
@@ -30,16 +30,16 @@ has "Später verbinden" 40; check "App startet" $?
 shot 1-hallo
 tap "Später verbinden"; sleep 2; shot 2-erlaubnis; tap "Allow"; sleep 1; shot 3-heute
 
-tap "Schnell eintragen"; adb shell input text "'Vom%sHandy'"; adb shell input keyevent 66; sleep 1
+tap "#feld"; adb shell input text "'Vom%sHandy'"; adb shell input keyevent 66; sleep 1
 has "Vom Handy"; check "Todo am Handy angelegt" $?
 
 CODE=$(peer code); peer add "Vom PC"
-tap "Mehr"; tap "PC verbinden*"; tap "Code"; adb shell input text "'$CODE'"; sleep 1; tap "Verbinden"; sleep 6; shot 4-verbunden
+tap "Mehr"; tap "PC verbinden*"; tap "#feld"; adb shell input text "'$CODE'"; sleep 1; tap "Verbinden"; sleep 6; shot 4-verbunden
 has "Verbunden"; check "Mit Regeln und Verschlüsselung verbunden" $?
 peer list | tee /tmp/l; grep -q "Vom Handy" /tmp/l; check "PC sieht den Eintrag vom Handy" $?
 tap "Todos*"; has "Vom PC"; check "Handy sieht den Eintrag vom PC" $?; shot 5-todos
 
-tap "Heute"; tap "Schnell eintragen"; adb shell input text "'in%s1%smin%sTee'"; adb shell input keyevent 66; sleep 3; shot 6-erinnerung
+tap "Heute"; tap "#feld"; adb shell input text "'in%s1%smin%sTee'"; adb shell input keyevent 66; sleep 3; shot 6-erinnerung
 adb shell dumpsys alarm | grep -A3 "$P" | head -8
 adb shell input keyevent 3; sleep 2; adb shell am kill $P; sleep 1
 adb shell pidof $P >/dev/null; [ $? -ne 0 ] && echo "App ist beendet" || echo "App läuft noch im Hintergrund"

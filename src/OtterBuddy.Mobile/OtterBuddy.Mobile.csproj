@@ -18,7 +18,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\OtterBuddy.Core\OtterBuddy.Core.csproj" />
-    <Reference Include="Mono.Android.Export" />
     <!-- Der Kern speichert über Reflexion, darf also nicht ausgedünnt werden. -->
     <TrimmerRootAssembly Include="OtterBuddy.Core" RootMode="All" />
   </ItemGroup>

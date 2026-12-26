@@ -126,4 +126,4 @@ jobs:
           path: shots
       - name: TEMP Bilder
         if: always()
-        run: for f in shots/handy-*.png; do convert "$f" -resize 400x "${f%.png}.jpg" || continue; echo "B64START $(basename ${f%.png}.jpg)"; base64 -w 4000 "${f%.png}.jpg" | sed 's/^/B64 /'; done
+        run: sudo apt-get install -y -qq imagemagick >/dev/null; for f in shots/handy-*.png; do convert "$f" -resize 400x "${f%.png}.jpg" || continue; echo "B64START $(basename ${f%.png}.jpg)"; base64 -w 4000 "${f%.png}.jpg" | sed 's/^/B64 /'; done
