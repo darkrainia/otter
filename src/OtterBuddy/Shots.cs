@@ -1,0 +1,73 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using OtterBuddy.Core;
+
+namespace OtterBuddy;
+
+/// <summary>Rendert alle Ansichten mit Beispieldaten als PNG. So prüft GitHub Actions jede Version einmal komplett.</summary>
+static class Shots
+{
+    public static async void Run(App app, string dir)
+    {
+        Directory.CreateDirectory(dir);
+        var now = DateTime.Now;
+        var s = app.Store;
+        s.AddReminder("Wäsche aus der Maschine holen", now.AddMinutes(-12), Repeat.None);
+        s.AddReminder("Wasser trinken", now.Date.AddDays(1).AddHours(10), Repeat.Daily);
+        s.AddReminder("Zahnarzt anrufen", now.Date.AddDays(2).AddHours(9), Repeat.None);
+        foreach (var t in new[] { "Einkaufsliste schreiben", "Paket zur Post bringen", "Rechnung überweisen und Beleg abheften, bevor es wieder liegen bleibt", "Blumen gießen" }) s.AddTodo(t);
+        for (var i = 0; i < 7; i++) s.Data.Blocks[now.AddDays(-i).ToString("yyyy-MM-dd")] = new[] { 3, 5, 0, 6, 4, 2, 1 }[i];
+        s.SetTodo(s.Data.Todos[3], true);
+
+        app.CreateWindows();
+        app.Otter.Left = 900; app.Otter.Top = 420;
+        async Task Snap(Window w, string name)
+        {
+            await app.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+            Save(w, Path.Combine(dir, name + ".png"));
+        }
+        void Steps(int n) { for (var i = 0; i < n; i++) app.Otter.Step(1 / 30.0); }
+
+        Steps(20); await Snap(app.Otter, "otter-wach");
+        app.Otter.Celebrate(); Steps(25); await Snap(app.Otter, "otter-froh"); Steps(90);
+        app.Pomodoro.StartWork(); app.Pomodoro.Skip();
+        app.Otter.OnBreak = true; Steps(60); await Snap(app.Otter, "otter-schlaeft");
+        app.Pomodoro.StartWork();
+
+        app.Bubble.Say(app.ReminderSpeech(s.Data.Reminders[0]), app.Otter.Figure); await Snap(app.Bubble, "blase-erinnerung");
+        app.Bubble.Say(app.OverviewSpeech(), app.Otter.Figure); await Snap(app.Bubble, "blase-tag");
+
+        var menu = app.OpenMenu();
+        foreach (var id in new[] { "heute", "erinnerungen", "todos", "pomodoro", "statistik", "verlauf", "einstellungen" })
+        {
+            menu.Open(id);
+            await Snap(menu, "menue-" + id);
+        }
+        Environment.Exit(0);
+    }
+
+    static void Save(Window w, string file)
+    {
+        var root = (FrameworkElement)w.Content;
+        w.UpdateLayout();
+        var size = new Size(w.ActualWidth, w.ActualHeight);
+        var v = new DrawingVisual();
+        using (var c = v.RenderOpen())
+        {
+            c.DrawRectangle(new SolidColorBrush(Color.FromRgb(96, 128, 150)), null, new Rect(size));
+            var at = root.TranslatePoint(default, w);
+            var b = VisualTreeHelper.GetDescendantBounds(root);
+            c.DrawRectangle(new VisualBrush(root) { Stretch = Stretch.None, AlignmentX = AlignmentX.Left, AlignmentY = AlignmentY.Top },
+                null, new Rect(at.X + b.X, at.Y + b.Y, b.Width, b.Height));
+        }
+        var bmp = new RenderTargetBitmap((int)Math.Ceiling(size.Width * 1.5), (int)Math.Ceiling(size.Height * 1.5), 144, 144, PixelFormats.Pbgra32);
+        bmp.Render(v);
+        var enc = new PngBitmapEncoder();
+        enc.Frames.Add(BitmapFrame.Create(bmp));
+        using var fs = File.Create(file);
+        enc.Save(fs);
+    }
+}

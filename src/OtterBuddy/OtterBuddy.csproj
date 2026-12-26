@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>OtterBuddy</AssemblyName>
+    <RootNamespace>OtterBuddy</RootNamespace>
+    <StartupObject>OtterBuddy.Program</StartupObject>
+    <ApplicationIcon>Assets\otter.ico</ApplicationIcon>
+    <Product>Otter Buddy</Product>
+    <SatelliteResourceLanguages>de</SatelliteResourceLanguages>
+    <!-- Neue Version = diese Zahl erhöhen und auf main pushen. Den Rest macht GitHub Actions. -->
+    <Version>1.0.0</Version>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Velopack" Version="1.2.161" />
+    <ProjectReference Include="..\OtterBuddy.Core\OtterBuddy.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Velopack braucht ein eigenes Main, deshalb ist App.xaml eine normale Page. -->
+    <ApplicationDefinition Remove="App.xaml" />
+    <Page Include="App.xaml" />
+    <Resource Include="Assets\*.png;Assets\*.wav;Assets\*.ico" />
+  </ItemGroup>
+
+</Project>

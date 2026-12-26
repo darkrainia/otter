@@ -1,0 +1,22 @@
+<Window x:Class="OtterBuddy.BubbleWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Otter sagt" WindowStyle="None" AllowsTransparency="True" Background="Transparent" Topmost="True"
+        ShowInTaskbar="False" ShowActivated="False" ResizeMode="NoResize" SizeToContent="WidthAndHeight" FontFamily="{StaticResource Ui}">
+  <StackPanel>
+    <Border Background="{StaticResource Cream}" BorderBrush="{StaticResource Bark}" BorderThickness="2.5" CornerRadius="18"
+            Padding="16,12,14,14" MinWidth="200" MaxWidth="320">
+      <StackPanel>
+        <DockPanel>
+          <Button x:Name="CloseBtn" DockPanel.Dock="Right" Style="{StaticResource BtnIcon}" Foreground="{StaticResource Bark}" Width="22" Height="22"
+                  FontSize="9" Content="&#xE711;" Margin="8,-3,-3,0" VerticalAlignment="Top" ToolTip="Schließen"/>
+          <TextBlock x:Name="Head" FontSize="15" FontWeight="Bold" Foreground="{StaticResource Bark}" TextWrapping="Wrap"/>
+        </DockPanel>
+        <TextBlock x:Name="Body" FontSize="13" Foreground="{StaticResource Bark}" TextWrapping="Wrap" Margin="0,4,0,0" LineHeight="19"/>
+        <WrapPanel x:Name="Buttons" Margin="0,11,0,0"/>
+      </StackPanel>
+    </Border>
+    <Path x:Name="Pointer" Data="M0,0 L11,14 L22,0" Fill="{StaticResource Cream}" Stroke="{StaticResource Bark}" StrokeThickness="2.5"
+          StrokeLineJoin="Round" HorizontalAlignment="Left" Margin="0,-2.6,0,0"/>
+  </StackPanel>
+</Window>

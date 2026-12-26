@@ -1,0 +1,34 @@
+<Window x:Class="OtterBuddy.OtterWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Otter Buddy" Icon="Assets/otter.ico" WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        Topmost="True" ShowInTaskbar="False" ShowActivated="False" ResizeMode="NoResize" SizeToContent="WidthAndHeight"
+        FontFamily="{StaticResource Ui}">
+  <StackPanel x:Name="Root" Margin="16,34,16,2">
+    <Viewbox x:Name="Box" Width="150" Cursor="Hand">
+      <Grid x:Name="Stage" Width="456" Height="598" RenderTransformOrigin="0.46,1">
+        <Grid.RenderTransform>
+          <TransformGroup>
+            <ScaleTransform x:Name="Breath"/>
+            <RotateTransform x:Name="Tilt"/>
+            <TranslateTransform x:Name="Hop"/>
+          </TransformGroup>
+        </Grid.RenderTransform>
+        <Image Source="Assets/tail.png" Stretch="Fill"><Image.RenderTransform><RotateTransform x:Name="Tail" CenterX="355" CenterY="557"/></Image.RenderTransform></Image>
+        <Image Source="Assets/body.png" Stretch="Fill"/>
+        <Image x:Name="Eyes" Source="Assets/eyes.png" Stretch="Fill"><Image.RenderTransform><TranslateTransform x:Name="Gaze"/></Image.RenderTransform></Image>
+        <Image x:Name="LidsClosed" Source="Assets/lids_closed.png" Stretch="Fill" Visibility="Collapsed"/>
+        <Image x:Name="LidsHappy" Source="Assets/lids_happy.png" Stretch="Fill" Visibility="Collapsed"/>
+        <Image x:Name="MouthClosed" Source="Assets/mouth_closed.png" Stretch="Fill" Visibility="Collapsed"/>
+        <Canvas x:Name="Particles" IsHitTestVisible="False"/>
+      </Grid>
+    </Viewbox>
+    <Border x:Name="Badge" HorizontalAlignment="Center" Margin="0,4,0,0" CornerRadius="11" Background="{StaticResource Panel}"
+            BorderBrush="{StaticResource Rim}" BorderThickness="1" Padding="10,2" Visibility="Hidden">
+      <StackPanel Orientation="Horizontal">
+        <TextBlock x:Name="BadgeIcon" FontFamily="{StaticResource Icons}" FontSize="11" Foreground="{StaticResource Text2}" VerticalAlignment="Center"/>
+        <TextBlock x:Name="BadgeText" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource Text}" Margin="6,0,0,0"/>
+      </StackPanel>
+    </Border>
+  </StackPanel>
+</Window>

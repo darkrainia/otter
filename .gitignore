@@ -1,0 +1,8 @@
+bin/
+obj/
+publish/
+releases/
+.vs/
+*.user
+*.tmp
+shots/

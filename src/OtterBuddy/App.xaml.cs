@@ -1,0 +1,296 @@
+using System.IO;
+using System.Media;
+using System.Windows;
+using System.Windows.Threading;
+using Microsoft.Win32;
+using OtterBuddy.Core;
+
+namespace OtterBuddy;
+
+/// <summary>Verbindet Otter, Sprechblase, Menü und Daten.</summary>
+public partial class App : Application
+{
+    readonly string _folder;
+    readonly string? _shots;
+    readonly EventWaitHandle _wake;
+    readonly Queue<Speech> _queue = new();
+    readonly DispatcherTimer _clock = new() { Interval = TimeSpan.FromSeconds(1) };
+    readonly DispatcherTimer _updates = new() { Interval = TimeSpan.FromHours(6) };
+    SoundPlayer? _chime;
+    MenuWindow? _menu;
+
+    internal Store Store { get; }
+    internal Pomodoro Pomodoro { get; }
+    internal Updater Updater { get; } = new();
+    internal OtterWindow Otter { get; private set; } = null!;
+    internal BubbleWindow Bubble { get; private set; } = null!;
+    /// <summary>Gilt nur bis zum Beenden, damit nicht tagelang Erinnerungen verschluckt werden.</summary>
+    internal bool DoNotDisturb { get; private set; }
+    internal string DataFolder => _folder;
+    internal event Action? StateChanged;
+
+    public App(string? dataFolder, string? shots, EventWaitHandle wake)
+    {
+        _shots = shots;
+        _wake = wake;
+        _folder = dataFolder ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "OtterBuddy");
+        Store = new Store(Path.Combine(_folder, "daten.json"));
+        Pomodoro = new Pomodoro(Store);
+        DispatcherUnhandledException += (_, e) =>
+        {
+            try
+            {
+                Directory.CreateDirectory(_folder);
+                File.AppendAllText(Path.Combine(_folder, "fehler.log"), $"{DateTime.Now:s} {Updater.CurrentVersion}\n{e.Exception}\n\n");
+            }
+            catch (IOException) { }
+            if (_shots is not null) { Console.Error.WriteLine(e.Exception); Environment.Exit(1); }
+            e.Handled = true;
+        };
+    }
+
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+        if (_shots is not null) { Shots.Run(this, _shots); return; }
+
+        CreateWindows();
+        Restore();
+        if (Updater.Installed) Native.SetAutostart(Store.Settings.Autostart);
+
+        _clock.Tick += (_, _) => Tick();
+        _clock.Start();
+        _updates.Tick += (_, _) => CheckUpdates();
+        _updates.Start();
+        CheckUpdates();
+
+        SystemEvents.DisplaySettingsChanged += OnDisplayChanged;
+        ThreadPool.RegisterWaitForSingleObject(_wake, (_, _) => Dispatcher.BeginInvoke(() =>
+        {
+            KeepOnScreen();
+            Otter.Celebrate();
+        }), null, Timeout.Infinite, false);
+
+        if (Store.RecoveredFrom is { } broken)
+            Say(new Speech("Oh je!", $"Meine Datendatei war beschädigt. Ich habe sie gesichert und fange neu an:\n{Path.GetFileName(broken)}", []));
+        else if (!Store.Settings.Welcomed)
+        {
+            Store.Settings.Welcomed = true;
+            Store.Save();
+            Otter.Celebrate();
+            Say(new Speech("Hallo! Ich wohne jetzt hier.", "Linksklick zeigt dir deinen Tag, Rechtsklick öffnet das Menü. Ziehen kannst du mich auch.",
+                [new("Menü öffnen", () => OpenMenu(), true)]));
+        }
+    }
+
+    internal void CreateWindows()
+    {
+        Otter = new OtterWindow();
+        Otter.SetSize(Store.Settings.OtterWidth);
+        Otter.Show();
+        Bubble = new BubbleWindow();
+        Otter.Clicked += Overview;
+        Otter.MenuRequested += ToggleMenu;
+        Otter.Dropped += () => { KeepOnScreen(); Follow(); };
+        Otter.LocationChanged += (_, _) => { if (Bubble.IsVisible) Bubble.MoveTo(Otter.Figure); };
+        Store.Changed += Refresh;
+        Pomodoro.Changed += Refresh;
+        Pomodoro.Finished += OnPhaseFinished;
+        Refresh();
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        SystemEvents.DisplaySettingsChanged -= OnDisplayChanged;
+        base.OnExit(e);
+    }
+
+    internal void Quit()
+    {
+        Updater.ApplyOnExit();
+        Shutdown();
+    }
+
+    // ---- Position
+    void OnDisplayChanged(object? s, EventArgs e) => Dispatcher.BeginInvoke(() => { KeepOnScreen(); Follow(); });
+
+    void Restore()
+    {
+        Otter.UpdateLayout();
+        var a = Native.WorkArea(Otter, new Point(SystemParameters.WorkArea.Right - 1, SystemParameters.WorkArea.Bottom - 1));
+        Otter.Left = Store.Settings.X ?? a.Right - Otter.ActualWidth - 24;
+        Otter.Top = Store.Settings.Y ?? a.Bottom - Otter.ActualHeight - 4;
+        KeepOnScreen();
+    }
+
+    void KeepOnScreen()
+    {
+        Otter.UpdateLayout();
+        var f = Otter.Figure;
+        var a = Native.WorkArea(Otter, new Point(f.X + f.Width / 2, f.Y + f.Height / 2));
+        Otter.Left += Math.Clamp(f.X, a.Left, Math.Max(a.Left, a.Right - f.Width)) - f.X;
+        Otter.Top += Math.Clamp(f.Y, a.Top, Math.Max(a.Top, a.Bottom - f.Height)) - f.Y;
+        if (Store.Settings.X == Otter.Left && Store.Settings.Y == Otter.Top) return;
+        Store.Settings.X = Otter.Left;
+        Store.Settings.Y = Otter.Top;
+        Store.Save();
+    }
+
+    void Follow() => _menu?.PlaceNextTo(Otter.Figure);
+
+    internal void Resize(int width)
+    {
+        var f = Otter.Figure;
+        Store.Settings.OtterWidth = width;
+        Otter.SetSize(width);
+        Otter.UpdateLayout();
+        var n = Otter.Figure;   // Füße bleiben stehen
+        Otter.Left += f.X + f.Width / 2 - n.X - n.Width / 2;
+        Otter.Top += f.Bottom - n.Bottom;
+        KeepOnScreen();
+        Store.Save();
+    }
+
+    // ---- Takt
+    void Tick()
+    {
+        Pomodoro.Tick();
+        Bubble.Tick();
+
+        var due = DoNotDisturb ? null : Store.DueReminders().FirstOrDefault();
+        Otter.Urgent = due is not null;
+        var showing = Bubble.Current?.Tag is Guid id ? id : (Guid?)null;
+        if (showing is not null && Store.Data.Reminders.All(r => r.Id != showing || r.NextAt > DateTime.Now)) { Bubble.Dismiss(); showing = null; }
+
+        if (due is not null && showing is null) Ring(due);
+        else if (due is null && Bubble.Current is null && _queue.TryDequeue(out var next)) Say(next);
+
+        RefreshBadge();
+        _menu?.Tick();
+    }
+
+    void Ring(Reminder r)
+    {
+        Chime();
+        Say(ReminderSpeech(r));
+    }
+
+    internal Speech ReminderSpeech(Reminder r)
+    {
+        var late = DateTime.Now - r.NextAt;
+        var when = late < TimeSpan.FromMinutes(2) ? "Jetzt ist es so weit." : $"War fällig: {Ui.When(r.Due)}";
+        return new Speech(r.Text, when,
+        [
+            new("Erledigt", () => { Otter.Celebrate(); Store.CompleteReminder(r); }, true),
+            new("5 Min.", () => Store.Snooze(r, 5)),
+            new("10 Min.", () => Store.Snooze(r, 10)),
+        ], r.Id, CanClose: false);
+    }
+
+    void OnPhaseFinished(Phase done)
+    {
+        Chime();
+        if (done == Phase.Work)
+        {
+            Otter.Celebrate();
+            var min = (int)Pomodoro.Total.TotalMinutes;
+            var isLong = Pomodoro.Phase == Phase.LongBreak;
+            Enqueue(new Speech("Block geschafft!", $"{(isLong ? "Lange Pause" : "Pause")}: {min} Minuten. Ich mach ein Nickerchen.",
+                [new("Weiterarbeiten", Pomodoro.StartWork)], Seconds: 20));
+        }
+        else
+            Enqueue(new Speech("Pause vorbei", "Bereit für den nächsten Block?",
+                [new("Los geht's", Pomodoro.StartWork, true), new("Schluss für heute", Pomodoro.Stop)]));
+    }
+
+    void Enqueue(Speech s)
+    {
+        if (Bubble.Current?.Tag is Guid) _queue.Enqueue(s); else Say(s);
+    }
+
+    void Say(Speech s) => Bubble.Say(s, Otter.Figure);
+
+    void Overview()
+    {
+        if (Bubble.Current?.Tag is Guid) return;            // offene Erinnerung nicht verdecken
+        if (Bubble.Current?.Tag is "tag") { Bubble.Dismiss(); return; }
+        Say(OverviewSpeech());
+    }
+
+    internal Speech OverviewSpeech()
+    {
+        var now = DateTime.Now;
+        var today = Store.Data.Reminders.Where(r => r.NextAt.Date <= now.Date).OrderBy(r => r.NextAt).ToList();
+        var open = Store.Data.Todos.Where(t => !t.Done).ToList();
+        var lines = new List<string>();
+        lines.AddRange(today.Take(3).Select(r => $"{r.NextAt:HH:mm}  {r.Text}"));
+        if (today.Count > 3) lines.Add($"und {today.Count - 3} weitere");
+        if (today.Count == 0 && open.Count == 0) lines.Add("Heute steht nichts an.");
+        if (open.Count > 0) lines.Add($"{Ui.Count(open.Count, "Todo", "Todos")} offen, zuerst: {open[0].Text}");
+        var blocks = Store.BlocksOn(now);
+        if (blocks > 0) lines.Add($"{Ui.Count(blocks, "Pomodoro-Block", "Pomodoro-Blöcke")} geschafft");
+        return new Speech("Dein Tag", string.Join("\n", lines), [new("Menü öffnen", () => OpenMenu(), true)], "tag", 15);
+    }
+
+    // ---- Schalter
+    internal void SetDoNotDisturb(bool on)
+    {
+        DoNotDisturb = on;
+        Pomodoro.Suspend(on);
+        if (on) Bubble.Dismiss();
+        Refresh();
+    }
+
+    internal void Chime()
+    {
+        if (!Store.Settings.Sound) return;
+        try
+        {
+            _chime ??= new SoundPlayer(GetResourceStream(new Uri("pack://application:,,,/Assets/chime.wav")).Stream);
+            _chime.Play();
+        }
+        catch (InvalidOperationException) { }
+    }
+
+    void Refresh()
+    {
+        Otter.OnBreak = Pomodoro.Running && Pomodoro.Phase is Phase.ShortBreak or Phase.LongBreak;
+        RefreshBadge();
+        StateChanged?.Invoke();
+    }
+
+    void RefreshBadge()
+    {
+        var time = Pomodoro.Phase == Phase.Idle ? null : Ui.Clock(Pomodoro.Left);
+        if (DoNotDisturb) Otter.SetBadge(Icon.Moon, time);
+        else if (time is null) Otter.SetBadge(null, null);
+        else Otter.SetBadge(Pomodoro.Paused ? Icon.Pause : Pomodoro.Phase == Phase.Work ? Icon.Timer : Icon.Coffee, time);
+    }
+
+    // ---- Menü
+    void ToggleMenu() { if (_menu is null) OpenMenu(); else _menu.Close(); }
+
+    internal MenuWindow OpenMenu(string? module = null)
+    {
+        if (_menu is null)
+        {
+            if (Bubble.Current?.Tag is "tag") Bubble.Dismiss();
+            Otter.StayAwake = true;
+            _menu = new MenuWindow(this);
+            _menu.Closed += (_, _) => { _menu = null; Otter.StayAwake = false; };
+            _menu.Show();
+            _menu.PlaceNextTo(Otter.Figure);
+            _menu.Activate();
+        }
+        if (module is not null) _menu.Open(module);
+        return _menu;
+    }
+
+    // ---- Updates
+    internal async void CheckUpdates()
+    {
+        if (await Updater.Check())
+            Enqueue(new Speech("Ich habe etwas gelernt!", $"Version {Updater.ReadyVersion} ist fertig geladen.",
+                [new("Jetzt neu starten", Updater.RestartNow, true), new("Später", () => { })]));
+    }
+}
