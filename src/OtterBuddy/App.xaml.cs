@@ -157,23 +157,45 @@ public partial class App : Application
         Pomodoro.Tick();
         Bubble.Tick();
 
-        var due = DoNotDisturb ? null : Store.DueReminders().FirstOrDefault();
-        Otter.Urgent = due is not null;
-        var showing = Bubble.Current?.Tag is Guid id ? id : (Guid?)null;
-        if (showing is not null && Store.Data.Reminders.All(r => r.Id != showing || r.NextAt > DateTime.Now)) { Bubble.Dismiss(); showing = null; }
+        // Offene Meldungen; der Schlüssel erkennt, ob die Sprechblase noch zu einer davon gehört.
+        var due = new List<(Guid Id, DateTime At, Func<Speech> Speech)>();
+        if (!DoNotDisturb)
+        {
+            due.AddRange(Store.DueReminders().Select(r => (r.Id, r.NextAt, (Func<Speech>)(() => ReminderSpeech(r)))));
+            if (Store.DueAppointment() is { } o) due.Add((o.Item.Id, o.RemindAt!.Value, () => AppointmentSpeech(o)));
+        }
+        Otter.Urgent = due.Count > 0;
+        var showing = Bubble.Current?.Tag is Guid;
+        if (showing && due.All(d => !d.Id.Equals(Bubble.Current!.Tag))) { Bubble.Dismiss(); showing = false; }
 
-        if (due is not null && showing is null) Ring(due);
-        else if (due is null && Bubble.Current is null && _queue.TryDequeue(out var next)) Say(next);
+        if (due.Count > 0 && !showing)
+        {
+            Chime();
+            Say(due.MinBy(d => d.At).Speech());
+        }
+        else if (due.Count == 0 && Bubble.Current is null && _queue.TryDequeue(out var next)) Say(next);
 
         RefreshBadge();
         _menu?.Tick();
     }
 
-    void Ring(Reminder r)
+    internal Speech AppointmentSpeech(Occurrence o)
     {
-        Chime();
-        Say(ReminderSpeech(r));
+        var now = DateTime.Now;
+        var a = o.Item;
+        var min = (int)Math.Ceiling((o.Start - now).TotalMinutes);
+        var when = a.AllDay ? $"{Ui.Day(o.Start)}, ganztägig"
+            : min <= 0 ? $"Hat um {o.Start:HH:mm} begonnen."
+            : min < 60 ? $"In {Ui.Count(min, "Minute", "Minuten")}, um {o.Start:HH:mm}."
+            : min == 60 ? $"In einer Stunde, um {o.Start:HH:mm}." : Ui.When(o.Start);
+        if (a.Place.Length > 0) when += $"\n{a.Place}";
+        var buttons = new List<BubbleButton> { new("Alles klar", () => Store.ConfirmAppointment(o), true), new("10 Min.", () => Store.SnoozeAppointment(a, DateTime.Now.AddMinutes(10))) };
+        if (o.Anchor > now.AddMinutes(10)) buttons.Add(new("Zum Beginn", () => Store.SnoozeAppointment(a, o.Anchor)));
+        return new Speech(a.Title, char.ToUpper(when[0]) + when[1..], [.. buttons], a.Id, CanClose: false);
     }
+
+    /// <summary>Ansicht neu zeichnen, ohne dass sich Daten geändert haben.</summary>
+    internal void Touch() => StateChanged?.Invoke();
 
     internal Speech ReminderSpeech(Reminder r)
     {
@@ -223,9 +245,12 @@ public partial class App : Application
         var today = Store.Data.Reminders.Where(r => r.NextAt.Date <= now.Date).OrderBy(r => r.NextAt).ToList();
         var open = Store.Data.Todos.Where(t => !t.Done).ToList();
         var lines = new List<string>();
+        var dates = Store.AppointmentsOn(now).Where(o => o.Over > now).ToList();
+        lines.AddRange(dates.Take(3).Select(o => $"{(o.Item.AllDay ? "Ganztägig" : o.Start.Date < now.Date ? "Läuft" : $"{o.Start:HH:mm}")}  {o.Item.Title}"));
+        if (dates.Count > 3) lines.Add($"und {Ui.Count(dates.Count - 3, "weiterer Termin", "weitere Termine")}");
         lines.AddRange(today.Take(3).Select(r => $"{r.NextAt:HH:mm}  {r.Text}"));
-        if (today.Count > 3) lines.Add($"und {today.Count - 3} weitere");
-        if (today.Count == 0 && open.Count == 0) lines.Add("Heute steht nichts an.");
+        if (today.Count > 3) lines.Add($"und {Ui.Count(today.Count - 3, "weitere Erinnerung", "weitere Erinnerungen")}");
+        if (dates.Count == 0 && today.Count == 0 && open.Count == 0) lines.Add("Heute steht nichts an.");
         if (open.Count > 0) lines.Add($"{Ui.Count(open.Count, "Todo", "Todos")} offen, zuerst: {open[0].Text}");
         var blocks = Store.BlocksOn(now);
         if (blocks > 0) lines.Add($"{Ui.Count(blocks, "Pomodoro-Block", "Pomodoro-Blöcke")} geschafft");

@@ -9,7 +9,7 @@ sealed class TodayModule(App app) : Module(app)
     TextBox _quick = null!;
     TextBlock _hint = null!;
     StackPanel _list = null!;
-    const string Help = "Mit Zeitangabe wird es eine Erinnerung, ohne ein Todo.";
+    const string Help = "Mit Zeitangabe wird es eine Erinnerung, ohne ein Todo. Mit „Termin:“ davor kommt es in den Kalender.";
 
     public override string Id => "heute";
     public override string Title => "Heute";
@@ -28,9 +28,18 @@ sealed class TodayModule(App app) : Module(app)
 
     public override void Focus() => _quick.Focus();
 
+    const string Prefix = "termin:";
+    bool IsAppointment => _quick.Text.TrimStart().StartsWith(Prefix, StringComparison.OrdinalIgnoreCase);
+    QuickEntry Read() => QuickParser.Parse(IsAppointment ? _quick.Text.TrimStart()[Prefix.Length..] : _quick.Text, DateTime.Now);
+
     void Preview()
     {
-        var q = QuickParser.Parse(_quick.Text, DateTime.Now);
+        var q = Read();
+        if (IsAppointment)
+        {
+            _hint.Text = q.Due is { } at && q.Text.Length > 0 ? $"Termin „{q.Text}“: {Ui.When(at)}, eine Stunde lang" : "Termin: Sag noch, wann. Zum Beispiel „Termin: Freitag 15 Uhr Friseur“.";
+            return;
+        }
         _hint.Text = q.Text.Length == 0 ? Help
             : q.Due is { } d ? $"Erinnerung „{q.Text}“: {Ui.When(d)}{RemindersModule.Suffix(q.Repeat)}"
             : $"Todo „{q.Text}“";
@@ -38,8 +47,18 @@ sealed class TodayModule(App app) : Module(app)
 
     void Add()
     {
-        var q = QuickParser.Parse(_quick.Text, DateTime.Now);
+        var q = Read();
         if (q.Text.Length == 0) return;
+        if (IsAppointment)
+        {
+            if (q.Due is not { } at) return;
+            Store.SaveAppointment(new Appointment
+            {
+                Title = q.Text, Start = at, End = at.AddHours(1), LeadMinutes = Store.Settings.DefaultLeadMinutes,
+                Series = q.Repeat == Repeat.Weekly ? Series.Weekly : Series.None,
+            });
+        }
+        else
         if (q.Due is { } d) Store.AddReminder(q.Text, d, q.Repeat); else Store.AddTodo(q.Text);
         _quick.Clear();
         _quick.Focus();
@@ -51,6 +70,10 @@ sealed class TodayModule(App app) : Module(app)
         var today = DateTime.Now.Date;
         var due = Store.Data.Reminders.Where(r => r.NextAt.Date <= today).OrderBy(r => r.NextAt).ToList();
         var open = Store.Data.Todos.Where(t => !t.Done).ToList();
+
+        var dates = Store.AppointmentsOn(today);
+        if (dates.Count > 0) _list.Children.Add(Ui.Section("Termine"));
+        foreach (var o in dates) _list.Children.Add(CalendarModule.Card(App, o, today, null));
 
         _list.Children.Add(Ui.Section("Erinnerungen"));
         if (due.Count == 0) _list.Children.Add(Ui.Empty("Heute klingelt nichts mehr."));

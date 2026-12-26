@@ -3,7 +3,7 @@
 Ein kleiner Otter, der auf dem Windows-Bildschirm wohnt und an Dinge erinnert.
 
 - **Linksklick:** dein Tag auf einen Blick
-- **Rechtsklick:** Menü mit Erinnerungen, Todos, Pomodoro, Statistik, Verlauf und Einstellungen
+- **Rechtsklick:** Menü mit Kalender, Erinnerungen, Todos, Pomodoro, Statistik, Verlauf und Einstellungen
 - **Ziehen:** verschiebt den Otter, die Position merkt er sich
 
 ## Installieren
@@ -19,6 +19,7 @@ Der Installer ist nicht signiert, deshalb fragt Windows beim ersten Mal nach: �
 | `in 20 min Tee` | Erinnerung in 20 Minuten |
 | `morgen 9 Uhr Zahnarzt` | Erinnerung morgen, 09:00 |
 | `am Montag Bericht` | Erinnerung Montag, 09:00 |
+| `Termin: Freitag 15 Uhr Friseur` | Termin im Kalender |
 | `werktags 7:30 Aufstehen` | Erinnerung Montag bis Freitag |
 
 ## Neue Version veröffentlichen

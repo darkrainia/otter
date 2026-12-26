@@ -22,6 +22,14 @@ static class Shots
         for (var i = 0; i < 7; i++) s.Data.Blocks[now.AddDays(-i).ToString("yyyy-MM-dd")] = new[] { 3, 5, 0, 6, 4, 2, 1 }[i];
         s.SetTodo(s.Data.Todos[3], true);
 
+        void Date(string t, DateTime from, double h, Series r = Series.None, bool all = false, string place = "", string note = "") =>
+            s.Data.Appointments.Add(new Appointment { Title = t, Start = from, End = from.AddHours(h), Series = r, AllDay = all, Place = place, Note = note, LeadMinutes = 60 });
+        var today = now.Date;
+        Date("Zahnarzt", today.AddHours(23), .75, place: "Praxis Dr. Kern, Hauptstr. 12", note: "Versichertenkarte mitnehmen");
+        Date("Sportkurs", today.AddDays(-7).AddHours(22), 1.5, Series.Weekly);
+        Date("Urlaub", today.AddDays(3), 72, all: true);
+        Date("Geburtstag Lea", today.AddDays(-4), 0, Series.Yearly, true);
+
         app.CreateWindows();
         app.Otter.Left = 900; app.Otter.Top = 420;
         async Task Snap(Window w, string name)
@@ -39,13 +47,17 @@ static class Shots
 
         app.Bubble.Say(app.ReminderSpeech(s.Data.Reminders[0]), app.Otter.Figure); await Snap(app.Bubble, "blase-erinnerung");
         app.Bubble.Say(app.OverviewSpeech(), app.Otter.Figure); await Snap(app.Bubble, "blase-tag");
+        app.Bubble.Say(app.AppointmentSpeech(s.AppointmentsOn(today)[^1]), app.Otter.Figure); await Snap(app.Bubble, "blase-termin");
 
         var menu = app.OpenMenu();
-        foreach (var id in new[] { "heute", "erinnerungen", "todos", "pomodoro", "statistik", "verlauf", "einstellungen" })
+        foreach (var id in new[] { "heute", "kalender", "erinnerungen", "todos", "pomodoro", "statistik", "verlauf", "einstellungen" })
         {
             menu.Open(id);
             await Snap(menu, "menue-" + id);
         }
+        menu.Open("kalender");
+        menu.EditFirstAppointment();
+        await Snap(menu, "menue-termin");
         Environment.Exit(0);
     }
 

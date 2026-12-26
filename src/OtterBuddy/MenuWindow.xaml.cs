@@ -20,7 +20,7 @@ public partial class MenuWindow : Window
         InitializeComponent();
         _app = app;
         // Neues Modul? Klasse von Module ableiten und hier eintragen.
-        _modules = [new TodayModule(app), new RemindersModule(app), new TodosModule(app), new PomodoroModule(app),
+        _modules = [new TodayModule(app), new CalendarModule(app), new RemindersModule(app), new TodosModule(app), new PomodoroModule(app),
                     new StatsModule(app), new HistoryModule(app), new SettingsModule(app)];
         foreach (var m in _modules) AddItem(m);
 
@@ -63,6 +63,8 @@ public partial class MenuWindow : Window
     }
 
     internal void Open(string id) => _items[_modules.First(m => m.Id == id)].Button.IsChecked = true;
+
+    internal void EditFirstAppointment() => _modules.OfType<CalendarModule>().First().EditFirst();
 
     void Select(Module m)
     {

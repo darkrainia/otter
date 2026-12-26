@@ -41,6 +41,8 @@ public sealed class Settings
     public int ShortBreakMinutes { get; set; } = 5;
     public int LongBreakMinutes { get; set; } = 15;
     public int BlocksUntilLongBreak { get; set; } = 4;
+    /// <summary>Vorgabe für neue Termine, null = keine Erinnerung.</summary>
+    public int? DefaultLeadMinutes { get; set; } = 60;
     public bool Welcomed { get; set; }
 }
 
@@ -49,6 +51,7 @@ public sealed class AppData
     public Settings Settings { get; set; } = new();
     public List<Reminder> Reminders { get; set; } = [];
     public List<Todo> Todos { get; set; } = [];
+    public List<Appointment> Appointments { get; set; } = [];
     public List<LogEntry> Log { get; set; } = [];
     /// <summary>Erledigte Pomodoro-Blöcke je Tag (Schlüssel yyyy-MM-dd).</summary>
     public Dictionary<string, int> Blocks { get; set; } = [];

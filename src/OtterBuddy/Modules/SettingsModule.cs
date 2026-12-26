@@ -31,6 +31,7 @@ sealed class SettingsModule(App app) : Module(app)
                 Native.SetAutostart(on);
                 Store.Save();
             })),
+            LeadCard(),
             Line("Größe", Ui.Text("Wie viel Platz der Otter bekommt.", 12, "Text2"),
                 Ui.Segments([(110, "Klein"), (150, "Mittel"), (210, "Groß")], s.OtterWidth, App.Resize)),
             Line("Gespeicherte Daten", Ui.Text("Eine JSON-Datei in deinem Benutzerordner.", 12, "Text2"), Ui.Btn("Ordner öffnen", () =>
@@ -39,6 +40,21 @@ sealed class SettingsModule(App app) : Module(app)
                 Process.Start(new ProcessStartInfo(App.DataFolder) { UseShellExecute = true });
             })),
             Line($"Version {Updater.CurrentVersion}", _update, _updateBtn));
+    }
+
+    Border LeadCard()
+    {
+        var s = Store.Settings;
+        LeadPicker? lead = null;
+        lead = new LeadPicker(s.DefaultLeadMinutes, () =>
+        {
+            if (lead is null || !lead.TryRead(out var m)) return;
+            s.DefaultLeadMinutes = m;
+            Store.Save();
+        });
+        lead.View.Margin = new Thickness(0, 8, 0, 4);
+        return Ui.Card(Ui.Col(Ui.Text("Erinnerung bei neuen Terminen", 13, "Text", true),
+            Ui.Text("Nur die Vorgabe. Bei jedem Termin kannst du sie ändern.", 12, "Text2"), lead.View));
     }
 
     public override void Refresh()

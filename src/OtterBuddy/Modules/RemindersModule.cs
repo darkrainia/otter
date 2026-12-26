@@ -58,7 +58,7 @@ sealed class RemindersModule(App app) : Module(app)
         _editing = r;
         var at = r?.Due ?? DateTime.Now.AddHours(1);
         _text.Text = r?.Text ?? "";
-        _date.Text = at.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture);
+        _date.Text = Ui.Date(at);
         _time.Text = r is null ? at.ToString("HH", CultureInfo.InvariantCulture) + ":00" : at.ToString("HH:mm", CultureInfo.InvariantCulture);
         _repeat = r?.Repeat ?? Repeat.None;
         _repeatHost.Content = Ui.Segments(Repeats, _repeat, v => _repeat = v);
@@ -77,11 +77,11 @@ sealed class RemindersModule(App app) : Module(app)
     {
         var text = _text.Text.Trim();
         if (text.Length == 0) { Fail("Schreib noch dazu, woran ich dich erinnern soll.", _text); return; }
-        if (!DateTime.TryParseExact(_date.Text.Trim(), ["d.M.yyyy", "d.M.yy"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var day))
+        if (!Ui.TryDate(_date.Text, out var day))
         { Fail("Das Datum bitte so: 24.12.2026", _date); return; }
-        if (!DateTime.TryParseExact(_time.Text.Trim(), ["H:mm", "H.mm", "%H"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var time))
+        if (!Ui.TryTime(_time.Text, out var time))
         { Fail("Die Uhrzeit bitte so: 18:30", _time); return; }
-        var due = day.Date + time.TimeOfDay;
+        var due = day.Date + time;
         if (due <= DateTime.Now)
         {
             if (_repeat == Repeat.None) { Fail("Dieser Zeitpunkt ist schon vorbei.", _time); return; }

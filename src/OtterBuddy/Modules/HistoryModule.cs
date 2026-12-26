@@ -25,7 +25,7 @@ sealed class HistoryModule(App app) : Module(app)
             _root.Children.Add(head);
             foreach (var e in day)
             {
-                var icon = e.Kind switch { "todo" => Glyphs.Check, "pomodoro" => Glyphs.Timer, _ => Glyphs.Bell };
+                var icon = e.Kind switch { "todo" => Glyphs.Check, "pomodoro" => Glyphs.Timer, "termin" => Glyphs.Calendar, _ => Glyphs.Bell };
                 var row = Ui.Bar(Ui.Glyph(icon), Ui.Text(e.Text), Ui.Text(e.At.ToString("HH:mm"), 12, "Text2"));
                 row.Margin = new Thickness(4, 0, 6, 9);
                 _root.Children.Add(row);

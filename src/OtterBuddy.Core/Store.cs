@@ -38,7 +38,7 @@ public sealed class Store
         try
         {
             var d = JsonSerializer.Deserialize<AppData>(File.ReadAllText(_file), Json) ?? new AppData();
-            d.Settings ??= new(); d.Reminders ??= []; d.Todos ??= []; d.Log ??= []; d.Blocks ??= [];
+            d.Settings ??= new(); d.Reminders ??= []; d.Todos ??= []; d.Appointments ??= []; d.Log ??= []; d.Blocks ??= [];
             return d;
         }
         catch (JsonException)
@@ -136,6 +136,46 @@ public sealed class Store
 
     public IEnumerable<Reminder> DueReminders() =>
         Data.Reminders.Where(r => r.NextAt <= _now()).OrderBy(r => r.NextAt);
+
+    // ---- Termine
+    public List<Occurrence> AppointmentsOn(DateTime day) => CalendarMath.Between(Data.Appointments, day, day);
+
+    /// <summary>Speichert einen neuen oder geänderten Termin und stellt seine Erinnerung neu.</summary>
+    public void SaveAppointment(Appointment a)
+    {
+        if (!Data.Appointments.Contains(a)) Data.Appointments.Add(a);
+        var now = _now();
+        a.Handled = null;
+        a.SnoozedUntil = null;
+        // Vorlauf schon verstrichen: nicht sofort klingeln, sondern zum Beginn.
+        if (CalendarMath.Due(a, now) is { } o)
+        {
+            if (o.Anchor > now) a.SnoozedUntil = o.Anchor; else a.Handled = o.Start;
+        }
+        Save();
+    }
+
+    public void RemoveAppointment(Appointment a) { Data.Appointments.Remove(a); Save(); }
+
+    public void SkipOccurrence(Occurrence o)
+    {
+        o.Item.Skipped.Add(o.Start.Date);
+        o.Item.SnoozedUntil = null;
+        Save();
+    }
+
+    public void SnoozeAppointment(Appointment a, DateTime until) { a.SnoozedUntil = until; Save(); }
+
+    public void ConfirmAppointment(Occurrence o)
+    {
+        o.Item.Handled = o.Start;
+        o.Item.SnoozedUntil = null;
+        Log("termin", $"Termin: {o.Item.Title}");
+        Save();
+    }
+
+    public Occurrence? DueAppointment() =>
+        Data.Appointments.Select(a => CalendarMath.Due(a, _now())).Where(o => o is not null).OrderBy(o => o!.Start).FirstOrDefault();
 
     // ---- Statistik
     static string Key(DateTime d) => d.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);

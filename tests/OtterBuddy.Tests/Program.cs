@@ -68,5 +68,40 @@ Eq(p.Total, TimeSpan.FromMinutes(15), "Länge lange Pause");
 p.StartWork(); p.Skip(); Eq(p.Phase, Phase.ShortBreak, "übersprungen"); Eq(st3.Data.Blocks.Values.Sum(), 4, "Skip zählt nicht");
 Eq(fin.Count(x => x == Phase.Work), 4, "Meldungen");
 
+// ---- Kalender
+now = new DateTime(2026, 12, 26, 14, 30, 0);
+int N(Appointment a, DateTime f, DateTime t) => CalendarMath.Between(a, f, t).Count();
+Appointment A(DateTime s, double hours, Series r = Series.None, int? lead = 60, bool all = false) => new() { Title = "T", Start = s, End = s.AddHours(hours), Series = r, LeadMinutes = lead, AllDay = all };
+var year = (D(1, 1, 0, 0, 2027), D(12, 31, 0, 0, 2027));
+Eq(N(A(D(12, 26, 15), 1), D(12, 26, 0), D(12, 26, 0)), 1, "Termin heute");
+Eq(N(A(D(12, 25, 22), 4), D(12, 26, 0), D(12, 26, 0)), 1, "über Mitternacht");
+Eq(N(A(D(12, 25, 22), 2), D(12, 26, 0), D(12, 26, 0)), 0, "endet um Mitternacht");
+Eq(N(A(D(12, 24, 0), 48, all: true), D(12, 26, 0), D(12, 26, 0)), 1, "ganztägig, letzter Tag");
+Eq(N(A(D(12, 24, 0), 48, all: true), D(12, 27, 0), D(12, 27, 0)), 0, "ganztägig, danach");
+Eq(N(A(D(1, 5, 9, 0, 2021), 1, Series.Weekly), year.Item1, year.Item2), 52, "wöchentlich");
+Eq(N(A(D(1, 31, 9, 0, 2021), 1, Series.Monthly), year.Item1, year.Item2), 12, "monatlich am 31.");
+Eq(CalendarMath.Between(A(D(1, 31, 9, 0, 2021), 1, Series.Monthly), D(2, 1, 0, 0, 2027), D(2, 28, 0, 0, 2027)).Single().Start, D(2, 28, 9, 0, 2027), "31. im Februar");
+Eq(CalendarMath.Between(A(D(1, 31, 9, 0, 2021), 1, Series.Monthly), D(3, 1, 0, 0, 2027), D(3, 31, 0, 0, 2027)).Single().Start, D(3, 31, 9, 0, 2027), "danach wieder der 31.");
+Eq(N(A(D(2, 29, 9, 0, 1996), 1, Series.Yearly), year.Item1, year.Item2), 1, "Geburtstag 29.02.");
+Eq(N(A(D(6, 1, 9, 0, 2028), 1, Series.Yearly), year.Item1, year.Item2), 0, "Serie beginnt später");
+
+var cf = Path.Combine(dir, "kal.json");
+var cs = new Store(cf, () => now);
+var a1 = A(D(12, 26, 16), 1); cs.SaveAppointment(a1);
+Eq(cs.DueAppointment(), null, "noch nicht"); now = D(12, 26, 15);
+Eq(cs.DueAppointment()?.Start, D(12, 26, 16), "eine Stunde vorher");
+cs.SnoozeAppointment(a1, D(12, 26, 16)); Eq(cs.DueAppointment(), null, "bis zum Beginn"); now = D(12, 26, 16);
+Eq(cs.DueAppointment() is not null, true, "zum Beginn"); cs.ConfirmAppointment(cs.DueAppointment()!); Eq(cs.DueAppointment(), null, "bestätigt");
+var a2 = A(D(12, 26, 16, 20), 1); cs.SaveAppointment(a2); Eq(cs.DueAppointment(), null, "Vorlauf verstrichen: nicht sofort");
+now = D(12, 26, 16, 20); Eq(cs.DueAppointment()?.Item, a2, "sondern zum Beginn"); now = D(12, 26, 18); Eq(cs.DueAppointment(), null, "vorbei klingelt nicht nach");
+var a3 = A(D(12, 28, 9), 1, Series.Weekly, 1440); cs.SaveAppointment(a3); now = D(12, 27, 10);
+Eq(cs.DueAppointment()?.Start, D(12, 28, 9), "1 Tag vorher"); cs.ConfirmAppointment(cs.DueAppointment()!); now = D(1, 3, 10, 0, 2027);
+Eq(cs.DueAppointment()?.Start, D(1, 4, 9, 0, 2027), "nächste Woche wieder"); cs.SkipOccurrence(cs.DueAppointment()!);
+Eq(cs.DueAppointment(), null, "einzeln gelöscht"); Eq(cs.AppointmentsOn(D(1, 11, 0, 0, 2027)).Count, 1, "Serie bleibt");
+now = D(1, 9, 8, 0, 2027); var a4 = A(D(1, 9, 0, 0, 2027), 0, lead: 0, all: true); cs.SaveAppointment(a4); Eq(cs.DueAppointment(), null, "ganztägig vor 9");
+now = D(1, 9, 9, 0, 2027); Eq(cs.DueAppointment()?.Item, a4, "ganztägig um 9");
+var cs2 = new Store(cf, () => now); Eq(cs2.Data.Appointments.Count, 4, "Termine gespeichert"); Eq(cs2.Data.Appointments[2].Skipped.Count, 1, "Ausnahmen gespeichert");
+Eq(new Store(file, () => now).Settings.DefaultLeadMinutes, 60, "Vorgabe auch bei alten Daten");
+
 Console.WriteLine($"{ok} ok, {bad} fehlgeschlagen");
 return bad == 0 ? 0 : 1;

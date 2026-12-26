@@ -9,7 +9,7 @@ namespace OtterBuddy;
 /// <summary>Zeichen aus der Windows-Symbolschrift.</summary>
 static class Glyphs
 {
-    public const string Day = "\uE8BF", Bell = "\uEA8F", Check = "\uE73A", Timer = "\uE916", Chart = "\uE9D2", History = "\uE81C",
+    public const string Calendar = "\uE787", Left = "\uE76B", Right = "\uE76C", Day = "\uE80F", Bell = "\uEA8F", Check = "\uE73A", Timer = "\uE916", Chart = "\uE9D2", History = "\uE81C",
         Gear = "\uE713", Close = "\uE711", Sound = "\uE767", Mute = "\uE74F", Moon = "\uE708", Add = "\uE710", Delete = "\uE74D",
         Edit = "\uE70F", Play = "\uE768", Pause = "\uE769", Stop = "\uE71A", Skip = "\uE893", Power = "\uE7E8", Coffee = "\uEC32",
         Minus = "\uE738", Repeat = "\uE8EE", Folder = "\uE8B7", Refresh = "\uE72C";
@@ -29,10 +29,22 @@ static class Ui
         return $"{s / 60:00}:{s % 60:00}";
     }
 
-    public static string When(DateTime d)
+    public static string Date(DateTime d) => d.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture);
+    public static bool TryDate(string s, out DateTime d) =>
+        DateTime.TryParseExact(s.Trim(), ["d.M.yyyy", "d.M.yy"], CultureInfo.InvariantCulture, DateTimeStyles.None, out d) && d.Year is >= 1900 and < 2200;
+    public static bool TryTime(string s, out TimeSpan t)
+    {
+        var ok = DateTime.TryParseExact(s.Trim(), ["H:mm", "H.mm", "%H"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var d);
+        t = d.TimeOfDay;
+        return ok;
+    }
+
+    public static string When(DateTime d) => $"{Day(d)}, {d:HH:mm}";
+
+    public static string Day(DateTime d)
     {
         var days = (d.Date - DateTime.Now.Date).Days;
-        var day = days switch
+        return days switch
         {
             0 => "heute",
             1 => "morgen",
@@ -40,7 +52,6 @@ static class Ui
             > 1 and < 7 => d.ToString("dddd", De),
             _ => d.ToString(d.Year == DateTime.Now.Year ? "ddd, d. MMM" : "d. MMM yyyy", De),
         };
-        return $"{day}, {d:HH:mm}";
     }
 
     public static TextBlock Text(string s, double size = 13, string brush = "Text", bool bold = false) => new()
