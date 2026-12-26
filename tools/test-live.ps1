@@ -52,7 +52,9 @@ Start-Sleep 5; Click 30 30; Start-Sleep 3
 Check 'Im Spiel geht die Maus durch den Otter' ([M]::PidAt($belly[0], $belly[1]) -ne $p.Id)
 $b = New-Object Drawing.Bitmap 1, 1; [Drawing.Graphics]::FromImage($b).CopyFromScreen($belly[0], $belly[1] - 10, 0, 0, $b.Size)
 Check 'Im Spiel bleibt der Otter sichtbar' ($b.GetPixel(0, 0).R -gt 90)
+Check 'Menü ist im Spiel ausgeblendet' (-not (Find 'Neuer Termin'))
 $game.Kill(); Start-Sleep 2
+Check 'Menü kommt danach zurück' ([bool](Find 'Neuer Termin'))
 Check 'Danach wieder anklickbar' ([M]::PidAt($belly[0], $belly[1]) -eq $p.Id)
 Check 'Keine Fehler protokolliert' (-not (Test-Path "$d\fehler.log"))
 if (Test-Path "$d\fehler.log") { Get-Content "$d\fehler.log" }

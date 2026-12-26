@@ -71,7 +71,3 @@ jobs:
           if ($da -contains $tag) { "Release $tag gibt es schon. Für ein neues die <Version> in OtterBuddy.csproj erhöhen."; exit 0 }
           vpk upload github --repoUrl "https://github.com/$env:GITHUB_REPOSITORY" --token $env:GH_TOKEN --outputDir releases --publish --tag $tag --releaseName "Otter Buddy $env:VERSION" --targetCommitish $env:GITHUB_SHA
           exit $LASTEXITCODE
-
-      - name: TEMP Bilder
-        if: always()
-        run: foreach($n in (Get-ChildItem shots | Where-Object { $_.Name -match '^live|otter-w|otter-m' }).BaseName){ "B64START $n.png"; [Convert]::ToBase64String([IO.File]::ReadAllBytes("$pwd\shots\$n.png")) -split '(.{4000})' | Where-Object {$_} | ForEach-Object {"B64 $_"} }

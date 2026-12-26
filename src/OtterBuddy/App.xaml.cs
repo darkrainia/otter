@@ -274,7 +274,9 @@ public partial class App : Application
         if (full != _inGame)
         {
             _inGame = full;
-            if (_menu is not null) _menu.Topmost = !full;
+            // Das offene Menü macht im Spiel Platz und kommt danach unverändert zurück.
+            if (full) _menu?.Hide();
+            else if (_menu is not null) { _menu.ShowActivated = false; _menu.Show(); }
         }
         if (full && _watchCount++ % 10 == 0) { Native.BringToFront(Otter); Native.BringToFront(Bubble); }
     }
