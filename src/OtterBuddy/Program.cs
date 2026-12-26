@@ -30,6 +30,7 @@ public static class Program
             return;
         }
 
+        Updater.LocalFeed = Arg("--feed");
         var app = new App(data, shots, wake);
         app.InitializeComponent();
         app.Run();

@@ -8,7 +8,7 @@ namespace OtterBuddy.Modules;
 sealed class RemindersModule(App app) : Module(app)
 {
     static readonly (Repeat, string)[] Repeats =
-        [(Repeat.None, "Einmalig"), (Repeat.Daily, "Täglich"), (Repeat.Weekdays, "Mo bis Fr"), (Repeat.Weekly, "Wöchentlich")];
+        [(Repeat.None, "Einmalig"), (Repeat.Daily, "Täglich"), (Repeat.Weekdays, "Mo–Fr"), (Repeat.Weekly, "Wöchentlich")];
 
     TextBox _text = null!, _date = null!, _time = null!;
     TextBlock _error = null!;
@@ -36,8 +36,8 @@ sealed class RemindersModule(App app) : Module(app)
         _text = Ui.Field("Woran soll ich dich erinnern?", Submit);
         _date = Ui.Field("TT.MM.JJJJ", Submit);
         _time = Ui.Field("HH:MM", Submit);
-        _date.Width = 112;
-        _time.Width = 70;
+        _date.Width = 98;
+        _time.Width = 60;
         _time.Margin = new Thickness(8, 0, 8, 0);
         _repeatHost = new ContentControl { Focusable = false };
         _save = new ContentControl { Focusable = false, HorizontalAlignment = HorizontalAlignment.Right };

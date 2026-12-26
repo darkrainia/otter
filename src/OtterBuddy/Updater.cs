@@ -1,3 +1,4 @@
+using System.IO;
 using Velopack;
 using Velopack.Sources;
 
@@ -7,7 +8,9 @@ namespace OtterBuddy;
 sealed class Updater
 {
     const string Repo = "https://github.com/darkrainia/otter";
-    readonly UpdateManager _mgr = new(new GithubSource(Repo, null, false));
+    /// <summary>Lokaler Ordner statt GitHub, nur für den Update-Test im Build.</summary>
+    public static string? LocalFeed { get; set; }
+    readonly UpdateManager _mgr = new(LocalFeed is null ? new GithubSource(Repo, null, false) : new SimpleFileSource(new DirectoryInfo(LocalFeed)));
     UpdateInfo? _ready;
 
     public bool Installed => _mgr.IsInstalled;

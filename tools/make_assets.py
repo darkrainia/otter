@@ -113,7 +113,7 @@ def lids(curve):
 def shut(c):
     rgb(c, CREAM)
     c.move_to(380, 408); c.line_to(461, 380); c.line_to(542, 408); c.line_to(545, 440)
-    c.curve_to(525, 520, 398, 520, 377, 440); c.close_path(); c.fill()
+    c.curve_to(525, 540, 398, 540, 377, 440); c.close_path(); c.fill()
     rgb(c, DARK); c.set_line_width(11)
     for s in (-1, 1):
         c.move_to(461, 374)
@@ -134,6 +134,8 @@ print("Leinwand", W * SCALE, H * SCALE)
 # --- App-Icon: der Kopf
 full = Image.fromarray(rgba, "RGBA").crop((PAD - 6, PAD - 110, PAD + 800, PAD + 696))
 full.resize((256, 256), Image.LANCZOS).save(OUT / "otter.ico", sizes=[(s, s) for s in (16, 24, 32, 48, 64, 128, 256)])
+
+full.resize((102, 102), Image.LANCZOS).save(OUT / "head.png")
 
 # --- Zwei leise Glockentoene
 sr = 44100; tt = np.arange(int(sr * .9)) / sr

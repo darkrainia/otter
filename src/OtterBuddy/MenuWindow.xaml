@@ -14,7 +14,7 @@
       <Border Background="{StaticResource Side}" BorderBrush="{StaticResource Line}" BorderThickness="0,0,1,0" CornerRadius="19,0,0,19">
         <DockPanel>
           <StackPanel x:Name="Brand" DockPanel.Dock="Top" Orientation="Horizontal" Margin="16,16,12,12" Background="Transparent">
-            <Image Source="Assets/otter.ico" Width="34" Height="34" RenderOptions.BitmapScalingMode="HighQuality"/>
+            <Image Source="Assets/head.png" Width="34" Height="34" RenderOptions.BitmapScalingMode="HighQuality"/>
             <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
               <TextBlock Text="Otter Buddy" FontSize="15" FontWeight="Bold" Foreground="{StaticResource Text}"/>
               <TextBlock x:Name="Mood" FontSize="11" Foreground="{StaticResource Text2}"/>

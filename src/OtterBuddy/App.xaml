@@ -4,7 +4,7 @@
              ShutdownMode="OnExplicitShutdown">
   <Application.Resources>
     <!-- Farben nach dem Vorbild des ag_admin-Menüs -->
-    <SolidColorBrush x:Key="Panel" Color="#F2141210"/>
+    <SolidColorBrush x:Key="Panel" Color="#FC141210"/>
     <SolidColorBrush x:Key="Side" Color="#40000000"/>
     <SolidColorBrush x:Key="Line" Color="#17FFFFFF"/>
     <SolidColorBrush x:Key="Rim" Color="#2EFFFFFF"/>
@@ -209,7 +209,7 @@
           <ControlTemplate TargetType="TextBox">
             <Border x:Name="b" Background="{StaticResource Fill}" BorderBrush="{StaticResource Rim}" BorderThickness="1" CornerRadius="10" Padding="10,7">
               <Grid>
-                <TextBlock x:Name="ph" Text="{TemplateBinding Tag}" Foreground="{StaticResource Text3}" Visibility="Collapsed" IsHitTestVisible="False" TextTrimming="CharacterEllipsis"/>
+                <TextBlock x:Name="ph" Margin="2,0,0,0" Text="{TemplateBinding Tag}" Foreground="{StaticResource Text3}" Visibility="Collapsed" IsHitTestVisible="False" TextTrimming="CharacterEllipsis"/>
                 <ScrollViewer x:Name="PART_ContentHost" Margin="-2,0" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Hidden"/>
               </Grid>
             </Border>

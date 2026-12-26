@@ -6,3 +6,5 @@ releases/
 *.user
 *.tmp
 shots/
+feed/
+publish-next/

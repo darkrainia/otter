@@ -1,5 +1,7 @@
 name: Build
 
+# Jeder Push auf main wird gebaut und getestet. Steht in OtterBuddy.csproj eine neue
+# <Version>, entsteht daraus automatisch ein Release mit Installer und Update-Paket.
 on:
   push:
     branches: [main]
@@ -10,15 +12,16 @@ permissions:
 
 concurrency:
   group: build
-  cancel-in-progress: true
 
 jobs:
   build:
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     defaults:
       run:
         shell: pwsh
+    env:
+      PROJ: src/OtterBuddy/OtterBuddy.csproj
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -28,44 +31,33 @@ jobs:
       - name: Tests
         run: dotnet run --project tests/OtterBuddy.Tests
 
-      - name: Bauen
-        run: dotnet publish src/OtterBuddy/OtterBuddy.csproj -c Release -r win-x64 --self-contained -o publish
+      - name: Bauen und Installer packen
+        run: |
+          $v = ([xml](Get-Content $env:PROJ)).SelectSingleNode('//Version').InnerText
+          "VERSION=$v" >> $env:GITHUB_ENV
+          $vpk = ([xml](Get-Content $env:PROJ)).SelectSingleNode("//PackageReference[@Include='Velopack']").Version
+          dotnet tool install -g vpk --version $vpk
+          dotnet publish $env:PROJ -c Release -r win-x64 --self-contained -o publish
+          vpk pack --packId OtterBuddy --packTitle "Otter Buddy" --packAuthors darkrainia --packVersion $v --packDir publish --mainExe OtterBuddy.exe --icon src/OtterBuddy/Assets/otter.ico --shortcuts StartMenuRoot --outputDir releases
+          if ($LASTEXITCODE) { exit 1 }
+          Get-ChildItem releases | Format-Table Name, Length
 
       - name: Oberfläche rendern
         run: |
           $p = Start-Process publish/OtterBuddy.exe -ArgumentList '--data', "$env:RUNNER_TEMP\daten", '--shots', "$pwd\shots" -PassThru
-          if (-not $p.WaitForExit(90000)) { $p.Kill(); Write-Output 'Zeitüberschreitung' }
+          if (-not $p.WaitForExit(90000)) { $p.Kill(); 'Zeitüberschreitung' }
           if (Test-Path "$env:RUNNER_TEMP\daten\fehler.log") { Get-Content "$env:RUNNER_TEMP\daten\fehler.log" }
-          Get-ChildItem shots | ForEach-Object Name
           if ((Get-ChildItem shots).Count -lt 12) { exit 1 }
+
+      - name: Installieren, aktualisieren, deinstallieren
+        run: ./tools/test-installer.ps1
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: shots
           path: shots
-
-      - name: Live-Test
-        run: |
-          Add-Type -AssemblyName System.Drawing, System.Windows.Forms
-          Add-Type 'using System;using System.Runtime.InteropServices;public class M{[DllImport("user32.dll")]public static extern bool SetCursorPos(int x,int y);[DllImport("user32.dll")]public static extern void mouse_event(uint f,int x,int y,uint d,IntPtr e);}'
-          function Cap($n) { $b=[Windows.Forms.Screen]::PrimaryScreen.Bounds; $i=New-Object Drawing.Bitmap $b.Width,$b.Height; [Drawing.Graphics]::FromImage($i).CopyFromScreen(0,0,0,0,$i.Size); $i.Save("$pwd\shots\$n.png") }
-          function Click($x,$y,$d,$u) { [M]::SetCursorPos($x,$y); Start-Sleep -m 200; [M]::mouse_event($d,0,0,0,[IntPtr]::Zero); Start-Sleep -m 80; [M]::mouse_event($u,0,0,0,[IntPtr]::Zero); Start-Sleep -m 1200 }
-          $d="$env:RUNNER_TEMP\live"
-          $p = Start-Process publish/OtterBuddy.exe -ArgumentList '--data',$d -PassThru
-          Start-Sleep 6; Cap 'live-1-start'
-          $s=(Get-Content "$d\daten.json" -Raw | ConvertFrom-Json).Settings
-          $x=[int]($s.X+16+75); $y=[int]($s.Y+34+120)
-          Click $x $y 2 4; Cap 'live-2-linksklick'
-          Click $x $y 8 16; Cap 'live-3-menue'
-          [Windows.Forms.SendKeys]::SendWait('in 1 min Tee{ENTER}'); Start-Sleep 1; Cap 'live-4-eingabe'
-          [Windows.Forms.SendKeys]::SendWait('{ESC}'); [M]::SetCursorPos(5,5); Start-Sleep 63; Cap 'live-5-erinnerung'
-          $c1=$p.TotalProcessorTime.TotalSeconds; Start-Sleep 10; $p.Refresh(); $c2=$p.TotalProcessorTime.TotalSeconds
-          "PRUEF CPU-Sekunden in 10s: $($c2-$c1)  RAM MB: $([int]($p.WorkingSet64/1MB)) beendet: $($p.HasExited)"
-          [M]::SetCursorPos($x,$y); Start-Sleep -m 200; [M]::mouse_event(2,0,0,0,[IntPtr]::Zero)
-          foreach($k in 1..20){ [M]::SetCursorPos($x-20*$k,$y-15*$k); Start-Sleep -m 20 }; [M]::mouse_event(4,0,0,0,[IntPtr]::Zero); Start-Sleep 1; Cap 'live-6-gezogen'
-          $s2=(Get-Content "$d\daten.json" -Raw | ConvertFrom-Json).Settings; "PRUEF Position vorher $($s.X),$($s.Y) nachher $($s2.X),$($s2.Y)"
-          if (Test-Path "$d\fehler.log") { Get-Content "$d\fehler.log" }
-          Get-Content "$d\daten.json"
-          $p.Kill()
-          foreach($f in Get-ChildItem shots\*.png){ "B64START $($f.Name)"; [Convert]::ToBase64String([IO.File]::ReadAllBytes($f.FullName)) -split '(.{4000})' | Where-Object {$_} | ForEach-Object {"B64 $_"} }
+#RELEASE
+      - name: TEMP Bilder
+        if: always()
+        run: foreach($n in 'menue-heute','menue-erinnerungen','otter-schlaeft'){ "B64START $n.png"; [Convert]::ToBase64String([IO.File]::ReadAllBytes("$pwd\shots\$n.png")) -split '(.{4000})' | Where-Object {$_} | ForEach-Object {"B64 $_"} }
